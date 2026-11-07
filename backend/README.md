@@ -96,6 +96,8 @@ Tabela `Paciente`, RLS `psicologo_proprio` (cada psicologo ve so os proprios, AD
 - `GET /pacientes` -> 200 array dos PROPRIOS, ordenado por nome (pt-BR, sem caixa/acento), teto de 500.
 - `GET /pacientes/:id` -> 200 igual ao POST. Inexistente, de colega ou de outra clinica = o MESMO 404 `Paciente nao encontrado`. `:id` que nao e uuid = 400.
 - `PATCH /pacientes/:id` corpo parcial dos mesmos campos; `null` limpa nascimento/telefone/e-mail; `nome` nao aceita null; corpo vazio = 400; 404 igual ao GET.
+- `GET /pacientes/:id/exportar` (item 26, LGPD) -> 200 arquivo JSON `paciente-<id>-<AAAAMMDD>.json` (`Content-Disposition: attachment`, `Cache-Control: no-store`) com `versao: 1`, `paciente`, `consentimentos`, `documentos` (com o texto decifrado), `convites`, `pedidosDeIa` e `acessos` (trilha deste psicologo sobre o paciente, sem `recursoId`). Teto de 5000 documentos (acima = 413). Audita `EXPORTOU`. Alheio, inexistente ou excluido = 404 igual.
+- `POST /pacientes/:id/excluir` body `{confirmacao: 'EXCLUIR'}` (outro valor ou campo extra = 400) -> 200 `{ok: true, excluidoEm}`. Exclusao por ANONIMIZACAO, irreversivel: a funcao do banco `anonimizar_paciente` troca o conteudo por tombstones e apaga os identificadores; o paciente vira 404 em todas as rotas. Audita `EXCLUIU`. Detalhes e limites: `docs/ACESSO.md`, secao "Exportar e excluir o paciente (item 26)". Migration `20261110120000_anonimizar_paciente`; teste de banco `test/anonimizacao-paciente-rls.e2e-spec.ts`, HTTP `test/exclusao-paciente.e2e-spec.ts`.
 - Campo extra (`clinicaId`, `psicologoId`, `id`) = 400; sem token = 401; senha provisoria = 403 `Troca de senha obrigatoria`. Sem DELETE (item 26).
 
 ## Limite de tentativas

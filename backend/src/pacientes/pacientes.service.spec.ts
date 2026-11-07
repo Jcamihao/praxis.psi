@@ -152,6 +152,7 @@ describe('PacientesService.listar', () => {
     expect(args.where).toEqual({
       clinicaId: user.clinicaId,
       psicologoId: user.psicologoId,
+      excluidoEm: null,
     });
     expect(args.take).toBe(500);
     expect(lista.map((p) => p.nome)).toEqual([
@@ -203,6 +204,7 @@ describe('PacientesService.obter', () => {
       id,
       clinicaId: user.clinicaId,
       psicologoId: user.psicologoId,
+      excluidoEm: null,
     });
     await expect(service.obter(user, randomUUID())).rejects.toEqual(
       new NotFoundException('Paciente nao encontrado'),
@@ -247,6 +249,7 @@ describe('PacientesService.atualizar', () => {
       id,
       clinicaId: user.clinicaId,
       psicologoId: user.psicologoId,
+      excluidoEm: null,
     });
     expect(Object.keys(args.data).sort()).toEqual([
       'emailCifrado',
@@ -307,6 +310,37 @@ describe('PacientesService: trilha de auditoria', () => {
     registrar.mockRejectedValueOnce(new Error('trilha caiu'));
     await expect(service.criar(user, { nome: 'Ana' })).rejects.toThrow(
       'trilha caiu',
+    );
+  });
+});
+
+describe('PacientesService: exportar e excluir (item 26)', () => {
+  it('excluir sem a palavra EXCLUIR = 400 antes de tocar o banco', async () => {
+    const { tenant, service } = montar();
+    await expect(
+      service.excluir(user, randomUUID(), {
+        confirmacao: 'SIM' as 'EXCLUIR',
+      }),
+    ).rejects.toBeInstanceOf(BadRequestException);
+    expect(tenant.runComoUsuario).not.toHaveBeenCalled();
+  });
+
+  it('excluir de paciente inexistente ou alheio = 404 sem chamar a funcao', async () => {
+    const { tx, service } = montar();
+    await expect(
+      service.excluir(user, randomUUID(), { confirmacao: 'EXCLUIR' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(tx.paciente.findFirst.mock.calls[0][0].where).toMatchObject({
+      excluidoEm: null,
+      psicologoId: user.psicologoId,
+    });
+  });
+
+  it('exportar de paciente inexistente = 404 sem contar documentos nem auditar', async () => {
+    // Sem paciente, o servico sai antes de contar documentos (o mock nao tem `documento`).
+    const { service } = montar();
+    await expect(service.exportar(user, randomUUID())).rejects.toBeInstanceOf(
+      NotFoundException,
     );
   });
 });

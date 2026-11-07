@@ -138,7 +138,7 @@ Vale para paciente, sessao, documento, anotacao e qualquer tabela com dado de um
 
 | Tabela | Policy | Cifrado em repouso (AAD = `Paciente\|<coluna>\|id\|psicologoId`) | Grants do `notta_app` |
 |---|---|---|---|
-| `Paciente` (item 9, migration `20261031230000_paciente`) | so `psicologo_proprio` (ENABLE + FORCE) | `nomeCifrado`, `nascimentoCifrado`, `telefoneCifrado`, `emailCifrado` (AES-256-GCM, chave por clinica; `id` gerado no app antes do INSERT porque entra no AAD) | SELECT, INSERT; UPDATE so dessas 4 colunas e `atualizadoEm`; sem DELETE (exclusao e o item 26) e sem UPDATE de `id`, `clinicaId`, `psicologoId` |
+| `Paciente` (item 9, migration `20261031230000_paciente`) | so `psicologo_proprio` (ENABLE + FORCE) | `nomeCifrado`, `nascimentoCifrado`, `telefoneCifrado`, `emailCifrado` (AES-256-GCM, chave por clinica; `id` gerado no app antes do INSERT porque entra no AAD) | SELECT, INSERT; UPDATE so dessas 4 colunas e `atualizadoEm`; sem DELETE e sem UPDATE de `id`, `clinicaId`, `psicologoId`; `excluidoEm` (item 26) so a funcao `anonimizar_paciente` grava |
 | `Auditoria` (item 11, migration `20261101120000_auditoria`) | `auditoria_insert` (WITH CHECK: clinica E psicologo do contexto) e `auditoria_select_proprio` (so as PROPRIAS linhas), ENABLE + FORCE; mais `auditoria_dono_update`/`auditoria_dono_delete` so `TO notta_owner` (ver abaixo) | nada: sem conteudo clinico | **SELECT e INSERT apenas** (sem UPDATE, DELETE, TRUNCATE) |
 | `Consentimento` (item 10, migration `20261101140000_consentimento`) | so `psicologo_proprio` (ENABLE + FORCE); mais `consentimento_dono_update`/`consentimento_dono_delete` so `TO notta_owner` (mesmo motivo da `Auditoria`). Filha de `Paciente`: FK `(pacienteId, psicologoId, clinicaId)` RESTRICT | nada cifrado: so `evento` e o snapshot do termo (texto fixo do servidor, sem dado do paciente) | **SELECT e INSERT apenas** (sem UPDATE, DELETE, TRUNCATE) |
 | `ConviteConsentimento` (item 22, migration `20261107120000_convite_consentimento`) | policies SEPARADAS (ENABLE + FORCE): `convite_select_proprio`, `convite_insert_proprio` (proprio E `estado = 'PENDENTE'`), `convite_cancelar_proprio` (UPDATE: proprio E `PENDENTE` -> so `CANCELADO`), as PUBLICAS `convite_por_token_select` e `convite_por_token_update` (so a linha cujo `tokenHash` e o `app.convite_hash` da transacao; UPDATE so `PENDENTE` -> `ACEITO`\|`RECUSADO`), e `convite_dono_update`/`convite_dono_delete` so `TO notta_owner`. Filha de `Paciente`: FK `(pacienteId, psicologoId, clinicaId)` RESTRICT | nada cifrado: so o SHA-256 do token (CHECK de formato hex 64: o token cru nao cabe) | **SELECT e INSERT**; UPDATE so em `estado` e `usadoEm`; sem DELETE, sem TRUNCATE |
@@ -246,3 +246,32 @@ Decisao do dono (2026-11-05): **previa obrigatoria** (o psicologo ve e confirma 
 - Excecao nos triggers: em documento aprovado e em geracao de IA, so o dono, com `app.recifrar = '1'` na transacao, e so se a coluna cifrada for a unica que muda. Status, datas e identidade continuam imutaveis.
 - Comando: `npm run recifrar -- [--clinica <id>] [--lote 200] [--dry-run]`, em `backend/`. Saida: so contagens por tabela e coluna, nunca valor ou chave. Sai com 1 se houver falha de verificacao (nada e gravado nessas linhas).
 - Excecao a regra "set_config so no TenantPrismaService": `backend/src/ferramentas/recifrar.ts` (ferramenta do dono, documentada no cabecalho).
+
+## Exportar e excluir o paciente (item 26, LGPD)
+
+Decisao do dono (2026-11-07): **exportacao completa em arquivo** e **exclusao por anonimizacao**. Quem aciona e o **psicologo dono** do paciente (controlador), a pedido do titular. O ADMIN da clinica nao exporta nem exclui paciente de colega (RLS).
+
+### Exportacao
+- `GET /pacientes/:id/exportar` devolve um JSON (`versao: 1`) com paciente, consentimentos, documentos (texto decifrado), convites, pedidos de IA e a trilha de acessos deste psicologo sobre o paciente. Nunca inclui hash, token, coluna `*Cifrado`, texto da IA nem mapa.
+- Teto de seguranca: 5000 documentos. Acima disso, 413 com mensagem clara (nao ha paginacao de prontuario).
+- Auditoria `EXPORTOU` na mesma transacao da leitura. Nada do conteudo vai ao log.
+
+### Exclusao por anonimizacao
+- `POST /pacientes/:id/excluir` com `{confirmacao: 'EXCLUIR'}`. Nao apaga linhas. Em uma transacao:
+  - o conteudo cifrado de cada documento (rascunho e aprovado) vira um tombstone cifrado com o AAD da propria linha; `dataSessao` vai a NULL;
+  - textos e mapas das geracoes de IA que nao estao PRONTAS viram tombstones;
+  - nome, nascimento, telefone e e-mail do paciente saem (o nome vira `[paciente excluído]`);
+  - convites pendentes passam a `CANCELADO`;
+  - `Paciente.excluidoEm` recebe a data. Nunca volta a NULL nem muda;
+  - auditoria `EXCLUIU`.
+- **Funcao `anonimizar_paciente(p_paciente, p_nome, p_documentos, p_geracoes)`**: `SECURITY DEFINER`, dona `notta_owner`, `search_path` fixo, `EXECUTE` so para `notta_app`. Recusa paciente que nao e do psicologo do contexto ou que ja esta excluido, com o MESMO erro do inexistente. Liga a flag `app.anonimizando` so por dentro de si mesma.
+- **Triggers**: a excecao de `documento_imutavel` e de `geracao_ia_barreira` vale SO para o dono da tabela, com a flag, e SO para as colunas listadas. O `notta_app` nao consegue nada disso nem ligando a flag (testado). `notta_app` nao tem UPDATE em `excluidoEm`.
+- **INSERT barrado**: triggers `BEFORE INSERT` em `Documento`, `GeracaoIa`, `Consentimento` e `ConviteConsentimento` recusam linha nova de paciente excluido. A checagem usa `FOR SHARE` na linha do paciente, para esperar uma anonimizacao concorrente.
+- **Executor da IA**: antes de chamar o SelahIA, confere se o paciente ainda esta ativo. Se o paciente for excluido durante a geracao, o documento nao e criado (a insercao e barrada) e o pedido vira FALHOU sem vazar texto.
+
+### Limites (o que NAO se promete)
+- **Backups ja feitos** continuam com o conteudo original ate a retencao do backup ser cumprida (item 52).
+- **Trilha de auditoria e historico de consentimento** permanecem, sem identificar o paciente.
+- **Prazo minimo de guarda** de registros de atendimento psicologico pode existir pelas regras do conselho profissional. Conferir antes de excluir; nao ha numero cravado aqui.
+- A exclusao e decisao do psicologo. Recomenda-se exportar antes.
+

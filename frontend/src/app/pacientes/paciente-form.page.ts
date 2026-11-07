@@ -18,6 +18,7 @@ import { DocumentosSecaoComponent } from '../documentos/documentos-secao.compone
 import { PedidosIaSecaoComponent } from '../ia/pedidos-ia-secao.component';
 import { ButtonComponent } from '../ui/button.component';
 import { ConsentimentoCardComponent } from './consentimento-card.component';
+import { DadosLgpdComponent } from './dados-lgpd.component';
 import { EstadoConsentimento } from './consentimento.service';
 import { AvisoPacientes } from './pacientes.page';
 import { Paciente, PacientesService } from './pacientes.service';
@@ -51,6 +52,7 @@ const AVISOS_DETALHE: Record<AvisoDetalhe, { texto: string; ok: boolean }> = {
     RouterLink,
     ButtonComponent,
     ConsentimentoCardComponent,
+    DadosLgpdComponent,
     DocumentosSecaoComponent,
     PedidosIaSecaoComponent,
   ],

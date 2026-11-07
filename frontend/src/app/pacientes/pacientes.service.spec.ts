@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { Paciente, PacientesService } from './pacientes.service';
+import { CONFIRMACAO_EXCLUSAO, Paciente, PacientesService } from './pacientes.service';
 
 const P: Paciente = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -62,5 +62,24 @@ describe('PacientesService', () => {
       email: null,
     });
     r.flush(P);
+  });
+
+  it('exportar: GET /api/pacientes/:id/exportar como blob, com cabecalhos', () => {
+    let status = 0;
+    servico.exportar(P.id).subscribe((resp) => (status = resp.status));
+    const r = ctrl.expectOne(`/api/pacientes/${P.id}/exportar`);
+    expect(r.request.method).toBe('GET');
+    expect(r.request.responseType).toBe('blob');
+    r.flush(new Blob(['{}']), { status: 200, statusText: 'OK' });
+    expect(status).toBe(200);
+  });
+
+  it('excluir: POST /api/pacientes/:id/excluir com confirmacao EXCLUIR', () => {
+    servico.excluir(P.id).subscribe();
+    const r = ctrl.expectOne(`/api/pacientes/${P.id}/excluir`);
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body).toEqual({ confirmacao: 'EXCLUIR' });
+    expect(CONFIRMACAO_EXCLUSAO).toBe('EXCLUIR');
+    r.flush({ ok: true, excluidoEm: '2026-11-07T12:00:00.000Z' });
   });
 });

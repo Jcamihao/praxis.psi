@@ -23,6 +23,11 @@
         <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />Paciente não
         encontrado.
       </p>
+    } @else if (aviso() === 'excluido') {
+      <p class="aviso-ok" data-teste="aviso">
+        <lucide-icon [img]="icones.CircleCheck" [size]="18" [strokeWidth]="1.5" />Dados do paciente
+        excluídos.
+      </p>
     }
   </div>
 

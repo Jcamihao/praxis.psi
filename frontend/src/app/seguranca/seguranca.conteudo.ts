@@ -82,6 +82,13 @@ export const CONTEUDO_SEGURANCA: ConteudoSeguranca = {
             'O acesso fica em um cookie que o JavaScript da página não consegue ler, renova-se sozinho, expira depois de 30 minutos parado e em no máximo 7 dias, e você pode sair de todos os aparelhos de uma vez.',
         },
         {
+          id: 'exportar-excluir',
+          status: 'feito',
+          titulo: 'Exportar e excluir os dados de um paciente.',
+          texto:
+            'Só o psicólogo responsável pelo paciente exporta ou exclui os dados dele. O arquivo exportado tem os dados em texto legível. A exclusão não pode ser desfeita: o nome, os contatos e o texto dos documentos são trocados por textos fixos. Cópias em backups já feitos continuam guardadas até a retenção do backup; a trilha de acessos e o histórico de consentimento permanecem, sem identificar o paciente; registros de atendimento podem ter prazo mínimo de guarda exigido pelo conselho profissional, então confira antes. A decisão de excluir é do psicólogo.',
+        },
+        {
           id: 'senha',
           status: 'feito',
           titulo: 'Senhas fortes e guardadas com segurança.',
@@ -134,7 +141,7 @@ export const CONTEUDO_SEGURANCA: ConteudoSeguranca = {
         {
           id: 'lgpd',
           status: 'pendente',
-          titulo: 'Exportar e excluir seus dados e prazos de retenção.',
+          titulo: 'Prazos de retenção e descarte automático.',
           texto: 'Planejados: ainda não existem.',
         },
         {

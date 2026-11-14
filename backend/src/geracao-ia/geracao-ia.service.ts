@@ -31,6 +31,15 @@ import { GeracaoIaExecutor } from './geracao-ia.executor';
 import { aadGeracao, SO_PACIENTE_VIVO } from './geracao-ia.tipos';
 
 const PREVIA_VALE_MS = 30 * 60_000;
+let ultimaCriacaoMs = 0;
+
+// `criadoEm` define a ordem da lista. O Postgres guarda milissegundos e duas previas podem cair
+// no mesmo instante; avancar 1 ms mantem a ordem do pedido sem depender do UUID.
+function proximaCriacao(): Date {
+  const ms = Math.max(Date.now(), ultimaCriacaoMs + 1);
+  ultimaCriacaoMs = ms;
+  return new Date(ms);
+}
 // PENDENTE sem terminar ha mais que isso vira FALHOU (o SelahIA espera ate 45 s; o cliente, 50 s).
 const PENDENTE_VELHO_MS = 120_000;
 
@@ -144,6 +153,7 @@ export class GeracaoIaService {
             JSON.stringify(mapa),
             aadGeracao('mapaCifrado', id, user.psicologoId),
           ),
+          criadoEm: proximaCriacao(),
           expiraEm,
         },
       });

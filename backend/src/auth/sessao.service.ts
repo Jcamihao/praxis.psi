@@ -60,6 +60,13 @@ export class SessaoService {
     const refresh = randomBytes(32).toString('base64url');
     const absolutaAte =
       herda?.absolutaAte ?? new Date(agora.getTime() + SESSAO_MAXIMA_MS);
+    // Se o relógio do processo recuar, a geração nova não pode parecer anterior ao começo da
+    // família: o CHECK do banco mantém `absolutaAte` em no máximo 7 dias desde `criadoEm`.
+    const criadoEm = herda
+      ? new Date(
+          Math.max(agora.getTime(), absolutaAte.getTime() - SESSAO_MAXIMA_MS),
+        )
+      : agora;
     const s = await tx.sessao.create({
       data: {
         id: randomUUID(),
@@ -67,8 +74,8 @@ export class SessaoService {
         psicologoId: dono.psicologoId,
         familia: herda?.familia ?? randomUUID(),
         refreshHash: sha256(refresh),
-        criadoEm: agora,
-        ultimoUsoEm: agora,
+        criadoEm,
+        ultimoUsoEm: criadoEm,
         absolutaAte,
       },
       select: { id: true },

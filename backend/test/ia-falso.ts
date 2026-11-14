@@ -1,12 +1,11 @@
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo, Socket } from 'node:net';
 
-// SelahIA FALSO em node:http para os e2e da geracao por IA: guarda cada chamada e responde como o
+// Servidor de IA FALSO em node:http para os e2e da geracao por IA: guarda cada chamada e responde como o
 // teste mandar. Nunca sai da maquina (127.0.0.1, porta efemera).
 export type ChamadaFalsa = {
   caminho: string;
   chave: string | undefined;
-  fonte: string | undefined;
   corpo: {
     tipoDocumento: string;
     abordagem: string;
@@ -51,7 +50,7 @@ export const depoisDe =
     await r(c, q, s);
   };
 
-export async function subirSelahiaFalso() {
+export async function subirIaFalso() {
   const chamadas: ChamadaFalsa[] = [];
   let resposta: Resposta = ok(RASCUNHO_PADRAO);
   const sockets = new Set<Socket>();
@@ -64,8 +63,7 @@ export async function subirSelahiaFalso() {
       ) as ChamadaFalsa['corpo'];
       chamadas.push({
         caminho: req.url ?? '',
-        chave: req.headers['x-selah-api-key'] as string | undefined,
-        fonte: req.headers['x-source-app'] as string | undefined,
+        chave: req.headers['x-api-key'] as string | undefined,
         corpo,
       });
       void Promise.resolve(resposta(corpo, req, res)).catch(() =>

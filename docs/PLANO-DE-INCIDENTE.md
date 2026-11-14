@@ -25,7 +25,7 @@ Incidente de segurança = qualquer evento que comprometa a confidencialidade, a 
 - **Responsável pelo incidente (comando):** o dono do produto. Decide, aciona os demais e assina as comunicações. **[definir um substituto para quando ele estiver indisponível]**
 - **Controlador e operador:** pela LGPD, o psicólogo ou a clínica que decide o uso dos dados dos seus pacientes é, em regra, o **controlador**; o praxis.psi seria o **operador** (trata os dados em nome dele). Essa qualificação precisa ser confirmada com advogado, porque muda **quem** comunica a ANPD e os titulares: o operador comunica o controlador sem demora, e o controlador comunica a ANPD e os pacientes. **[conferir]**
 - **Encarregado (DPO):** designar uma pessoa e um canal de contato público. **[decisão do dono]**
-- **Provedor de hospedagem, e-mail (Resend) e IA (SelahIA, Google Gemini):** contatos de suporte e segurança de cada um, a levantar quando existirem em produção.
+- **Provedor de hospedagem, e-mail (Resend) e IA (servico de IA de terceiros, hoje o Google Gemini):** contatos de suporte e segurança de cada um, a levantar quando existirem em produção.
 
 ## 3. Linha do tempo (o que fazer, na ordem)
 
@@ -87,7 +87,7 @@ Ferramentas que existem: encerrar sessões (`Sair de todos os aparelhos`, troca 
 ### 5.7 Texto com dado identificável chegou à IA
 1. Pare a IA: remova `PRAXIS_IA_HABILITADA` (ou ponha `0`) e reinicie. A funcionalidade volta ao rascunho manual.
 2. Liste os envios na trilha: `acao = 'ENVIOU_IA'` (seção 6) e identifique pacientes e períodos.
-3. Avalie com o dono o que o provedor (Google Gemini, via SelahIA) recebeu e quais são os termos dele. **[lacuna: o que o provedor faz com o texto não foi verificado]**
+3. Avalie com o dono o que o provedor (hoje o Google Gemini) recebeu e quais são os termos dele. **[lacuna: o que o provedor faz com o texto não foi verificado]**
 4. Corrija a regra do anonimizador com teste e reative.
 
 ### 5.8 Indisponibilidade

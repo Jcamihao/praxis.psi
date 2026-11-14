@@ -7,8 +7,8 @@ export const SEGREDOS_CONHECIDOS = {
     '0123456789abcdef0123456789abcdef',
     'my-super-secret-jwt-key-for-production',
   ],
-  // Chave do SelahIA que nunca vale: texto de exemplo/placeholder.
-  selahiaExemplos: [
+  // Chave de IA que nunca vale: texto de exemplo/placeholder.
+  iaExemplos: [
     'changeme',
     'change-me',
     'troque-isto',

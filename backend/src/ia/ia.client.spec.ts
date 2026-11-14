@@ -13,10 +13,10 @@ import {
   IaIndisponivelError,
   IaRecusadaError,
   PedidoRascunho,
-  SelahIaClient,
-} from './selahia.client';
+  IaClient,
+} from './ia.client';
 
-const CHAVE = 'chave-secreta-do-selahia-zQ81xK';
+const CHAVE = 'chave-secreta-do-gateway-zQ81xK';
 const TEXTO = 'TEXTO-CLINICO-ANONIMIZADO [PACIENTE] relatou algo sigiloso';
 const CORPO_SECRETO = 'CORPO-DA-RESPOSTA-SECRETO';
 const pedido: PedidoRascunho = {
@@ -88,7 +88,7 @@ afterEach(async () => {
 });
 
 const cliente = (extra: Partial<IaConfig> = {}) =>
-  new SelahIaClient({
+  new IaClient({
     habilitada: true,
     url: `http://127.0.0.1:${porta}`,
     apiKey: CHAVE,
@@ -109,7 +109,7 @@ async function falha(p: Promise<unknown>) {
   throw new Error('deveria falhar');
 }
 
-describe('SelahIaClient: sucesso', () => {
+describe('IaClient: sucesso', () => {
   it('chama o endpoint certo, com chave e corpo certos', async () => {
     const r = await cliente().gerarRascunho(pedido);
     expect(r).toEqual({
@@ -120,9 +120,10 @@ describe('SelahIaClient: sucesso', () => {
     expect(chamadas).toHaveLength(1);
     const c = chamadas[0];
     expect(c.method).toBe('POST');
-    expect(c.url).toBe('/v1/adapters/psicologia/rascunho/gerar');
-    expect(c.headers['x-selah-api-key']).toBe(CHAVE);
-    expect(c.headers['x-source-app']).toBe('PraxisPsiBack');
+    expect(c.url).toBe('/v1/rascunho/gerar');
+    expect(c.headers['x-api-key']).toBe(CHAVE);
+    // a chave identifica o app: nenhum cabecalho de origem alem dela
+    expect(c.headers['x-source-app']).toBeUndefined();
     expect(c.headers['content-type']).toBe('application/json');
     expect(JSON.parse(c.corpo)).toEqual({
       tipoDocumento: 'evolucao',
@@ -144,15 +145,16 @@ describe('SelahIaClient: sucesso', () => {
     await cliente({ url: `http://127.0.0.1:${porta}/api` }).gerarRascunho(
       pedido,
     );
-    expect(chamadas[0].url).toBe('/api/v1/adapters/psicologia/rascunho/gerar');
+    expect(chamadas[0].url).toBe('/api/v1/rascunho/gerar');
   });
 });
 
-describe('SelahIaClient: antes de chamar', () => {
+describe('IaClient: antes de chamar', () => {
   it('desabilitada: IaDesabilitadaError e nenhuma chamada', async () => {
     const e = await falha(cliente({ habilitada: false }).gerarRascunho(pedido));
     expect(e).toBeInstanceOf(IaDesabilitadaError);
     expect(chamadas).toHaveLength(0);
+    expect(`${e.message}|${e.stack}|${JSON.stringify(e)}`).not.toContain(CHAVE);
   });
 
   it('texto vazio ou acima de 8000: erro tipado e nenhuma chamada', async () => {
@@ -166,7 +168,7 @@ describe('SelahIaClient: antes de chamar', () => {
   });
 });
 
-describe('SelahIaClient: erros tipados', () => {
+describe('IaClient: erros tipados', () => {
   it.each([
     [400, IaRecusadaError, false, 'PEDIDO_INVALIDO'],
     [422, IaRecusadaError, false, 'PEDIDO_INVALIDO'],
@@ -301,7 +303,7 @@ describe('SelahIaClient: erros tipados', () => {
   });
 });
 
-describe('SelahIaClient: logs', () => {
+describe('IaClient: logs', () => {
   function capturar() {
     const linhas: string[] = [];
     const guardar = (...a: unknown[]) =>
@@ -327,7 +329,7 @@ describe('SelahIaClient: logs', () => {
     await cliente().gerarRascunho(pedido);
     expect(linhas).toHaveLength(1);
     expect(linhas[0]).toMatch(
-      new RegExp(`^selahia ok status=200 ms=\\d+ inputChars=${TEXTO.length}$`),
+      new RegExp(`^ia ok status=200 ms=\\d+ inputChars=${TEXTO.length}$`),
     );
   });
 
@@ -346,7 +348,7 @@ describe('SelahIaClient: logs', () => {
     for (const l of linhas) {
       expect(l).toMatch(
         new RegExp(
-          `^selahia falhou motivo=[A-Z_]+ status=(\\d+|-) ms=\\d+ inputChars=${TEXTO.length}$`,
+          `^ia falhou motivo=[A-Z_]+ status=(\\d+|-) ms=\\d+ inputChars=${TEXTO.length}$`,
         ),
       );
     }

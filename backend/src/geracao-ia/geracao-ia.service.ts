@@ -40,7 +40,7 @@ function proximaCriacao(): Date {
   ultimaCriacaoMs = ms;
   return new Date(ms);
 }
-// PENDENTE sem terminar ha mais que isso vira FALHOU (o SelahIA espera ate 45 s; o cliente, 50 s).
+// PENDENTE sem terminar ha mais que isso vira FALHOU (o servico de IA espera ate 45 s; o cliente, 50 s).
 const PENDENTE_VELHO_MS = 120_000;
 
 const IA_INDISPONIVEL = 'IA indisponivel';
@@ -72,7 +72,7 @@ type Resposta = { status: 200 | 202; corpo: object };
 
 // Pedidos de geracao por IA. Clinica e psicologo SEMPRE do token; todo acesso por
 // runComoUsuario; auditoria na MESMA transacao. NUNCA I/O de rede aqui (o executor chama o
-// SelahIA fora de transacao) e nunca texto clinico em log, erro ou auditoria.
+// servico de IA fora de transacao) e nunca texto clinico em log, erro ou auditoria.
 @Injectable()
 export class GeracaoIaService {
   private readonly logger = new Logger(GeracaoIaService.name);

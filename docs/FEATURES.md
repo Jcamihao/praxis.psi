@@ -28,7 +28,7 @@ Status: `[ ]` a fazer · `[~]` em andamento · `[x]` feito e verificado.
 
 ## Fase 3 — IA
 - [x] 17. [B] Anonimização antes da IA
-- [x] 18. [B] Cliente do SelahIA (adapter `psicologia` já existe no SelahIA v2.7.9)
+- [x] 18. [B] Cliente da IA (contrato neutro e provisório: `POST /v1/rascunho/gerar`, cabeçalho `x-api-key`; testado só com um servidor falso, o gateway de IA da Praxis ainda não existe)
 - [x] 19. [B] Limite de gerações por psicólogo (só gerações que deram certo gastam o limite; tentativa que falhou por erro da IA ou de conexão não conta)
 - [x] 20. [M] Rascunho por IA na abordagem (a nota bruta é salva no servidor ANTES de chamar a IA; a geração é um pedido com estado PENDENTE, PRONTO ou FALHOU, e o resultado entra como rascunho do item 14)
 - [x] 21. [M] Plano B quando a IA falha e "tentar de novo" sem limite de tentativas (pedido do dono, 2026-11-05): falha da IA, timeout ou queda de conexão (inclusive no celular) nunca perde a nota; o pedido fica salvo com o motivo (sem texto clínico no log), a tela mostra "Tentar de novo" quantas vezes precisar (a nota segue em rascunho para escrever à mão), retentativa é idempotente (não cria rascunho duplicado), e quem fechar o app e voltar vê o pedido onde parou
@@ -63,7 +63,7 @@ Status: `[ ]` a fazer · `[~]` em andamento · `[x]` feito e verificado.
 Numeração separada para não quebrar as referências da Fase 1 em andamento. A coluna "Entra em" diz em que fase construir. Já existentes e relacionados: 2, 3, 5, 11, 19, 22, 23, 24, 25, 26.
 
 - [x] 41. [B] Cabeçalhos HTTP de segurança (helmet), CORS só para a origem do front, limite de corpo e de tempo — entra na Fase 1 (junto do item 5)
-- [x] 42. [B] Segredos e ambiente: nenhum segredo no repo, scan de segredos antes do commit, validação de env no boot, https obrigatório para o SelahIA — Fase 1 e 3
+- [x] 42. [B] Segredos e ambiente: nenhum segredo no repo, scan de segredos antes do commit, validação de env no boot, https obrigatório para o serviço de IA — Fase 1 e 3
 - [ ] 43. [B] CI: testes, lint, `npm audit`, atualização de dependências e testes de RLS obrigatórios antes de merge — Fase 2
 - [x] 44. [B] Trigger no banco: documento APROVADO imutável — Fase 2 (com o item 15)
 - [x] 51. [B] Defesa contra prompt injection e saída insegura da IA (o texto da sessão vira instrução; validar o rascunho) — Fase 3
@@ -102,8 +102,8 @@ Commits ef7836a (app), 20c4860 e 8b3f537 (banco e testes). Back: 191 unit + 159 
 Reúne tudo o que uma psicóloga pediu. O que já existe ou já tem lugar em outra fase fica só referenciado aqui; o que é novo ganhou item. Os itens 34, 35 e 36 saíram da Fase 7 para cá, com o mesmo número.
 
 ### Registro e IA (o núcleo que ela descreveu)
-Já existe: registro rápido da nota pós-sessão, rascunho por IA com linguagem técnica e abordagem do psicólogo, revisão, edição e aprovação, e a regra de não inventar informação, interpretação, sintoma nem hipótese (prompt do SelahIA e saneamento da saída). Em outras fases: histórico cronológico (27), busca por palavra-chave (28), ajuste de linguagem técnica (29), documentos formais (38).
-- [ ] 68. [M] Estilo de escrita do psicólogo: preferências (tom, tamanho, termos) e, opcionalmente, exemplos de registros anteriores para a IA imitar. Atenção: exemplo é texto clínico; só pode ir à IA anonimizado pelo mesmo caminho do item 17 e com prévia, e exige mudança no adapter do SelahIA
+Já existe: registro rápido da nota pós-sessão, rascunho por IA com linguagem técnica e abordagem do psicólogo, revisão, edição e aprovação, e a regra de não inventar informação, interpretação, sintoma nem hipótese (prompt do serviço de IA e saneamento da saída). Em outras fases: histórico cronológico (27), busca por palavra-chave (28), ajuste de linguagem técnica (29), documentos formais (38).
+- [ ] 68. [M] Estilo de escrita do psicólogo: preferências (tom, tamanho, termos) e, opcionalmente, exemplos de registros anteriores para a IA imitar. Atenção: exemplo é texto clínico; só pode ir à IA anonimizado pelo mesmo caminho do item 17 e com prévia, e exige mudança no cliente de IA e no serviço de IA
 - [ ] 69. [M] Comparar registros anteriores e atuais do mesmo paciente (só entre documentos aprovados do próprio psicólogo)
 - [ ] 70. [M] Resumo pré-sessão: o que ficou combinado e o que mudou desde a última sessão, a partir dos documentos aprovados (sempre com revisão humana)
 

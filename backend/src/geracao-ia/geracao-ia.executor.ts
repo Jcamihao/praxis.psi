@@ -14,8 +14,8 @@ import {
   IaDesabilitadaError,
   IaIndisponivelError,
   IaRecusadaError,
-  SelahIaClient,
-} from '../ia/selahia.client';
+  IaClient,
+} from '../ia/ia.client';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { aadGeracao, SO_PACIENTE_VIVO } from './geracao-ia.tipos';
 
@@ -24,7 +24,7 @@ type Falha = { motivo: string; retentavel: boolean };
 
 // Executor em processo (sem fila externa): roda DEPOIS do commit que marcou o pedido PENDENTE.
 // Se o servidor cair no meio, o pedido fica PENDENTE e a consulta o vira FALHOU (TEMPO_ESGOTADO).
-// Regra do projeto: a chamada de rede ao SelahIA fica FORA de qualquer transacao. Nada de texto
+// Regra do projeto: a chamada de rede ao servico de IA fica FORA de qualquer transacao. Nada de texto
 // clinico em log, motivo, aviso ou auditoria: so ids, motivo da lista fechada e nomes de erro.
 @Injectable()
 export class GeracaoIaExecutor {
@@ -34,7 +34,7 @@ export class GeracaoIaExecutor {
     private readonly tenant: TenantPrismaService,
     private readonly cripto: CriptografiaService,
     private readonly documentos: DocumentosService,
-    private readonly selahia: SelahIaClient,
+    private readonly ia: IaClient,
   ) {}
 
   // Nunca rejeita (e chamado com `void`): todo erro vira FALHOU ou, no pior caso, log do nome.
@@ -79,7 +79,7 @@ export class GeracaoIaExecutor {
     // Rede: FORA de transacao.
     let bruto: string;
     try {
-      ({ rascunho: bruto } = await this.selahia.gerarRascunho({
+      ({ rascunho: bruto } = await this.ia.gerarRascunho({
         tipoDocumento: g.tipoDocumento === 'ANAMNESE' ? 'anamnese' : 'evolucao',
         abordagem: g.abordagem as AbordagemIa,
         textoAnonimizado,

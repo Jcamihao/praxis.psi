@@ -5,8 +5,8 @@ import type { ItemMapa } from '../ia/anonimizador';
 import {
   IaIndisponivelError,
   IaRecusadaError,
-  type SelahIaClient,
-} from '../ia/selahia.client';
+  type IaClient,
+} from '../ia/ia.client';
 import type { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { GeracaoIaExecutor } from './geracao-ia.executor';
 import { aadGeracao } from './geracao-ia.tipos';
@@ -97,7 +97,7 @@ function montar(
     tenant,
     cripto,
     documentos as unknown as DocumentosService,
-    { gerarRascunho } as unknown as SelahIaClient,
+    { gerarRascunho } as unknown as IaClient,
   );
   return {
     id,
@@ -112,7 +112,7 @@ function montar(
 }
 
 describe('GeracaoIaExecutor', () => {
-  it('chama o SelahIA FORA de qualquer transacao, com o texto e a abordagem do pedido', async () => {
+  it('chama a IA FORA de qualquer transacao, com o texto e a abordagem do pedido', async () => {
     const m = montar();
     await m.executor.executar(m.id, user);
     expect(m.gerarRascunho).toHaveBeenCalledWith({

@@ -12,12 +12,12 @@ const raiz = execFileSync('git', ['rev-parse', '--show-toplevel'], {
 // Os literais de PEM ficam quebrados em dois pedacos para o proprio script nao se achar.
 const PADROES = [
   {
-    tipo: 'SELAH_API_KEY_COM_VALOR',
-    re: /x-selah-api-key['"]?\s*[:=]\s*['"]?(?![$<{])[A-Za-z0-9_+/=-]{16,}/i,
+    tipo: 'IA_API_KEY_COM_VALOR',
+    re: /x-api-key['"]?\s*[:=]\s*['"]?(?![$<{])[A-Za-z0-9_+/=-]{16,}/i,
   },
   {
-    tipo: 'PRAXIS_OU_SELAHIA_COM_VALOR',
-    re: /\b(?:PRAXIS_[A-Z0-9_]+|SELAHIA_API_KEY)\b\s*[:=]\s*['"]?(?![$<{(])[^\s'"]{32,}/,
+    tipo: 'PRAXIS_OU_IA_COM_VALOR',
+    re: /\b(?:PRAXIS_[A-Z0-9_]+)\b\s*[:=]\s*['"]?(?![$<{(])[^\s'"]{32,}/,
   },
   {
     tipo: 'CHAVE_PRIVADA_PEM',
@@ -34,13 +34,13 @@ const PADROES = [
 const ALLOWLIST = [
   {
     caminho: /^backend\/(?:test\/|src\/.*\.spec\.ts$)/,
-    tipos: ['PRAXIS_OU_SELAHIA_COM_VALOR', 'HEX64_EM_ATRIBUICAO'],
+    tipos: ['PRAXIS_OU_IA_COM_VALOR', 'HEX64_EM_ATRIBUICAO'],
     motivo:
       'suites de teste usam segredos FALSOS de teste (SEGREDOS_CONHECIDOS)',
   },
   {
     caminho: /^backend\/\.env\.example$/,
-    tipos: ['PRAXIS_OU_SELAHIA_COM_VALOR'],
+    tipos: ['PRAXIS_OU_IA_COM_VALOR'],
     motivo: 'exemplo com valores falsos de desenvolvimento',
   },
 ];

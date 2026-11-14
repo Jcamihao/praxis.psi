@@ -12,7 +12,7 @@ const APP_URL_DEV = 'http://localhost:4200'; // ng serve
 // 1) Fora de development/test (NODE_ENV aparado, sem caixa; ausente ou "production" contam como
 //    producao, como em PRAXIS_TRUST_PROXY): PRAXIS_TERMO_REVISADO tem de ser exatamente "1". So o
 //    dono liga, depois da revisao juridica do texto do termo (termo-consentimento.ts).
-// 2) PRAXIS_APP_URL (a mesma validacao da SELAHIA_URL): https fora de development/test, sem
+// 2) PRAXIS_APP_URL (a mesma validacao da PRAXIS_IA_URL): https fora de development/test, sem
 //    usuario/senha, sem query nem fragmento. Ausente: obrigatoria em producao; em dev/test vale
 //    http://localhost:4200.
 export function lerConfigConvite(

@@ -19,8 +19,8 @@ import {
   ok,
   RASCUNHO_PADRAO,
   status,
-  subirSelahiaFalso,
-} from './selahia-falso';
+  subirIaFalso,
+} from './ia-falso';
 
 // Exclusao por anonimizacao (item 26) pela API: POST /pacientes/:id/excluir, o 404 identico, o uso normal
 // barrado, o texto original fora de TODAS as colunas (decifrado como dono), a trilha, a corrida e a
@@ -51,7 +51,7 @@ type Ids = { p?: string; d?: string; g?: string };
 type Linhas = Awaited<ReturnType<typeof lerTudo>>;
 
 let app: NestExpressApplication;
-let falso: Awaited<ReturnType<typeof subirSelahiaFalso>>;
+let falso: Awaited<ReturnType<typeof subirIaFalso>>;
 let cripto: CriptografiaService;
 let admin: Usuario;
 let colega: Usuario;
@@ -253,11 +253,11 @@ async function seguePacienteIntacto(u: Usuario, pid: string) {
 }
 
 beforeAll(async () => {
-  falso = await subirSelahiaFalso();
+  falso = await subirIaFalso();
   // IA ligada, apontando para o falso (a previa e o executor precisam dela).
   process.env.PRAXIS_IA_HABILITADA = '1';
-  process.env.SELAHIA_URL = falso.url;
-  process.env.SELAHIA_API_KEY = `chave-so-de-teste-${randomUUID().replace(/-/g, '')}`;
+  process.env.PRAXIS_IA_URL = falso.url;
+  process.env.PRAXIS_IA_API_KEY = `chave-so-de-teste-${randomUUID().replace(/-/g, '')}`;
   process.env.PRAXIS_IA_LIMITE_DIARIO = '500';
   app = await criarAppSemLimite();
   cripto = app.get(CriptografiaService);

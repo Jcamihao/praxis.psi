@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { AppModule } from '../app.module';
-import { SelahIaClient } from './selahia.client';
+import { IaClient } from './ia.client';
 
 // Boot do AppModule (sem conectar no banco): a config da IA e validada ao subir.
 describe('AppModule + IaModule no boot', () => {
@@ -14,8 +14,8 @@ describe('AppModule + IaModule no boot', () => {
     process.env.PRAXIS_TERMO_REVISADO = '1';
     process.env.PRAXIS_APP_URL = 'https://app.exemplo.com';
     delete process.env.PRAXIS_IA_HABILITADA;
-    delete process.env.SELAHIA_URL;
-    delete process.env.SELAHIA_API_KEY;
+    delete process.env.PRAXIS_IA_URL;
+    delete process.env.PRAXIS_IA_API_KEY;
   });
   afterEach(() => {
     process.env = { ...original };
@@ -24,28 +24,28 @@ describe('AppModule + IaModule no boot', () => {
   const subir = () =>
     Test.createTestingModule({ imports: [AppModule] }).compile();
 
-  it('sobe com a IA desligada (padrao), sem exigir SELAHIA_*', async () => {
+  it('sobe com a IA desligada (padrao), sem exigir PRAXIS_IA_*', async () => {
     const mod = await subir();
-    expect(mod.get(SelahIaClient)).toBeInstanceOf(SelahIaClient);
+    expect(mod.get(IaClient)).toBeInstanceOf(IaClient);
     await mod.close();
   });
 
   it('sobe com a IA ligada e config valida', async () => {
     process.env.PRAXIS_IA_HABILITADA = '1';
-    process.env.SELAHIA_URL = 'https://selahia.exemplo.com';
-    process.env.SELAHIA_API_KEY = 'k7Qw9ZpLr2VnX4sB8tYhM1aD6fGcJ3uE';
+    process.env.PRAXIS_IA_URL = 'https://gateway.exemplo.com';
+    process.env.PRAXIS_IA_API_KEY = 'k7Qw9ZpLr2VnX4sB8tYhM1aD6fGcJ3uE';
     const mod = await subir();
-    expect(mod.get(SelahIaClient)).toBeInstanceOf(SelahIaClient);
+    expect(mod.get(IaClient)).toBeInstanceOf(IaClient);
     await mod.close();
   });
 
   it('IA ligada sem URL ou sem chave derruba o boot, sem ecoar a chave', async () => {
     process.env.PRAXIS_IA_HABILITADA = '1';
-    process.env.SELAHIA_API_KEY = 'k7Qw9ZpLr2VnX4sB8tYhM1aD6fGcJ3uE';
-    await expect(subir()).rejects.toThrow(/SELAHIA_URL/);
+    process.env.PRAXIS_IA_API_KEY = 'k7Qw9ZpLr2VnX4sB8tYhM1aD6fGcJ3uE';
+    await expect(subir()).rejects.toThrow(/PRAXIS_IA_URL/);
     await expect(subir()).rejects.not.toThrow(/k7Qw9Zp/);
-    process.env.SELAHIA_URL = 'https://selahia.exemplo.com';
-    process.env.SELAHIA_API_KEY = 'changeme';
-    await expect(subir()).rejects.toThrow(/SELAHIA_API_KEY/);
+    process.env.PRAXIS_IA_URL = 'https://gateway.exemplo.com';
+    process.env.PRAXIS_IA_API_KEY = 'changeme';
+    await expect(subir()).rejects.toThrow(/PRAXIS_IA_API_KEY/);
   });
 });

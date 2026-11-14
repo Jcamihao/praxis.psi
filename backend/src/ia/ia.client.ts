@@ -62,7 +62,7 @@ export interface RascunhoIa {
   provider: string;
 }
 
-const CAMINHO = '/v1/adapters/psicologia/rascunho/gerar';
+const CAMINHO = '/v1/rascunho/gerar';
 // 20000 caracteres de rascunho cabem folgados; acima disso a resposta e lixo.
 const MAX_CORPO_BYTES = 1024 * 1024;
 
@@ -130,8 +130,8 @@ function lerRascunho(corpo: string, status: number): RascunhoIa {
 }
 
 @Injectable()
-export class SelahIaClient {
-  private readonly logger = new Logger(SelahIaClient.name);
+export class IaClient {
+  private readonly logger = new Logger(IaClient.name);
 
   constructor(@Inject(IA_CONFIG) private readonly config: IaConfig) {}
 
@@ -144,7 +144,7 @@ export class SelahIaClient {
     const ini = Date.now();
     const falhou = (erro: IaIndisponivelError | IaRecusadaError) => {
       this.logger.warn(
-        `selahia falhou motivo=${erro.motivo} status=${erro.status ?? '-'} ms=${Date.now() - ini} inputChars=${inputChars}`,
+        `ia falhou motivo=${erro.motivo} status=${erro.status ?? '-'} ms=${Date.now() - ini} inputChars=${inputChars}`,
       );
       return erro;
     };
@@ -155,8 +155,7 @@ export class SelahIaClient {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
-          'x-selah-api-key': this.config.apiKey,
-          'x-source-app': 'PraxisPsiBack',
+          'x-api-key': this.config.apiKey,
         },
         body: JSON.stringify({
           tipoDocumento: pedido.tipoDocumento,
@@ -179,7 +178,7 @@ export class SelahIaClient {
     try {
       const rascunho = lerRascunho(await lerCorpo(res), res.status);
       this.logger.log(
-        `selahia ok status=${res.status} ms=${Date.now() - ini} inputChars=${inputChars}`,
+        `ia ok status=${res.status} ms=${Date.now() - ini} inputChars=${inputChars}`,
       );
       return rascunho;
     } catch (e) {

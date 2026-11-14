@@ -8,6 +8,7 @@ const SCRIPT = join(__dirname, '..', '..', 'scripts', 'scan-segredos.mjs');
 // Valores montados em runtime: o proprio spec nao tem segredo literal.
 const VALOR = 'Zq8' + 'x'.repeat(40);
 const HEX64 = 'ab12'.repeat(16);
+const HEX40 = 'cd34'.repeat(10);
 const PEM = '-----' + 'BEGIN ' + 'RSA PRIVATE KEY' + '-----';
 
 function rodar(arquivos: Record<string, string>) {
@@ -26,24 +27,25 @@ describe('scan:segredos', () => {
   it('passa em repo limpo e em placeholders de documentacao', () => {
     const r = rodar({
       'README.md':
-        'x-selah-api-key: <chave do app>\nexport PRAXIS_MASTER_KEY=<64 hex>\nPRAXIS_JWT_SECRET=$(openssl rand -base64 48)\nSELAHIA_API_KEY=\n',
+        'x-api-key: <chave da IA>\nexport PRAXIS_MASTER_KEY=<64 hex>\nPRAXIS_JWT_SECRET=$(openssl rand -base64 48)\nPRAXIS_IA_API_KEY=\n',
       'src/a.ts':
-        "const h = { 'x-selah-api-key': this.config.apiKey };\nconst k = process.env.SELAHIA_API_KEY;\n",
+        "const h = { 'x-api-key': this.config.apiKey };\nconst k = process.env.PRAXIS_IA_API_KEY;\n",
     });
     expect(r.codigo).toBe(0);
   });
 
   it.each([
+    ['x-api-key', `curl -H "x-api-key: ${VALOR}"`, 'IA_API_KEY_COM_VALOR'],
+    ['PRAXIS_*', `PRAXIS_MASTER_KEY=${VALOR}`, 'PRAXIS_OU_IA_COM_VALOR'],
     [
-      'x-selah-api-key',
-      `curl -H "x-selah-api-key: ${VALOR}"`,
-      'SELAH_API_KEY_COM_VALOR',
+      'PRAXIS_IA_API_KEY',
+      `PRAXIS_IA_API_KEY="${VALOR}"`,
+      'PRAXIS_OU_IA_COM_VALOR',
     ],
-    ['PRAXIS_*', `PRAXIS_MASTER_KEY=${VALOR}`, 'PRAXIS_OU_SELAHIA_COM_VALOR'],
     [
-      'SELAHIA_API_KEY',
-      `SELAHIA_API_KEY="${VALOR}"`,
-      'PRAXIS_OU_SELAHIA_COM_VALOR',
+      'PRAXIS_IA_API_KEY com 40 hex',
+      `PRAXIS_IA_API_KEY=${HEX40}`,
+      'PRAXIS_OU_IA_COM_VALOR',
     ],
     ['PEM', PEM, 'CHAVE_PRIVADA_PEM'],
     ['hex64', `const chave = '${HEX64}';`, 'HEX64_EM_ATRIBUICAO'],
@@ -53,7 +55,7 @@ describe('scan:segredos', () => {
       const r = rodar({ 'docs/nota.md': `ok\n${linha}\n` });
       expect(r.codigo).toBe(1);
       expect(r.saida).toContain(`docs/nota.md:2:${tipo}`);
-      for (const proibido of [VALOR, HEX64, 'rsa private']) {
+      for (const proibido of [VALOR, HEX64, HEX40, 'rsa private']) {
         expect(r.saida.toLowerCase()).not.toContain(proibido.toLowerCase());
       }
     },
@@ -66,13 +68,13 @@ describe('scan:segredos', () => {
       'backend/.env.example': `PRAXIS_MASTER_KEY=${VALOR}`,
     });
     expect(ok.codigo).toBe(0);
-    // chave real do SelahIA e PEM nao passam nem em teste
+    // chave real da IA e PEM nao passam nem em teste
     const ruim = rodar({
-      'backend/src/a.spec.ts': `x-selah-api-key: ${VALOR}\n${PEM}`,
+      'backend/src/a.spec.ts': `x-api-key: ${VALOR}\n${PEM}`,
     });
     expect(ruim.codigo).toBe(1);
     expect(ruim.saida).toContain(
-      'backend/src/a.spec.ts:1:SELAH_API_KEY_COM_VALOR',
+      'backend/src/a.spec.ts:1:IA_API_KEY_COM_VALOR',
     );
     expect(ruim.saida).toContain('backend/src/a.spec.ts:2:CHAVE_PRIVADA_PEM');
   });

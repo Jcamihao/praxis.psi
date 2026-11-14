@@ -15,11 +15,11 @@ import {
   ok,
   RASCUNHO_PADRAO,
   status,
-  subirSelahiaFalso,
-} from './selahia-falso';
+  subirIaFalso,
+} from './ia-falso';
 import { CLIENTE_API, reassinar } from './cliente-api';
 
-// Itens 19, 20, 21 (back) e a fiacao do 51 ponta a ponta, com um SelahIA FALSO em node:http.
+// Itens 19, 20, 21 (back) e a fiacao do 51 ponta a ponta, com um servidor de IA FALSO em node:http.
 const sufixo = randomUUID().slice(0, 8);
 const email = (n: string) => `ia-${n}-${sufixo}@teste.local`;
 const SENHA = 'senha-forte-123';
@@ -65,7 +65,7 @@ type Documento = {
 
 let app: NestExpressApplication;
 let appOff: NestExpressApplication;
-let falso: Awaited<ReturnType<typeof subirSelahiaFalso>>;
+let falso: Awaited<ReturnType<typeof subirIaFalso>>;
 let tenant: TenantPrismaService;
 const criadas: string[] = [];
 const usuarios: Usuario[] = [];
@@ -248,13 +248,13 @@ const relogio = (ms: number) =>
   jest.spyOn(Date, 'now').mockImplementation(() => real() + ms);
 
 beforeAll(async () => {
-  falso = await subirSelahiaFalso();
+  falso = await subirIaFalso();
   // 1o app: IA DESLIGADA (503). 2o: ligada, apontando para o falso, com timeout curto.
   process.env.PRAXIS_IA_HABILITADA = '0';
   appOff = await criarAppSemLimite();
   process.env.PRAXIS_IA_HABILITADA = '1';
-  process.env.SELAHIA_URL = falso.url;
-  process.env.SELAHIA_API_KEY = CHAVE;
+  process.env.PRAXIS_IA_URL = falso.url;
+  process.env.PRAXIS_IA_API_KEY = CHAVE;
   process.env.PRAXIS_IA_LIMITE_DIARIO = String(LIMITE);
   app = await criarAppSemLimite({ logger, ia: { timeoutMs: 600 } });
   tenant = app.get(TenantPrismaService);
@@ -553,9 +553,8 @@ describe('POST confirmar -> executor (itens 20 e 21)', () => {
     // o falso recebeu EXATAMENTE o texto da previa, com a chave e a identidade certas
     expect(falso.chamadas).toHaveLength(1);
     expect(falso.chamadas[0]).toEqual({
-      caminho: '/v1/adapters/psicologia/rascunho/gerar',
+      caminho: '/v1/rascunho/gerar',
       chave: CHAVE,
-      fonte: 'PraxisPsiBack',
       corpo: {
         tipoDocumento: 'anamnese',
         abordagem: 'TCC',
@@ -630,7 +629,7 @@ describe('POST confirmar -> executor (itens 20 e 21)', () => {
     });
   });
 
-  it('SelahIA fora (503) -> FALHOU retentavel; confirmar de novo -> PRONTO com UM documento, 2 chamadas, 2 ENVIOU_IA', async () => {
+  it('IA fora (503) -> FALHOU retentavel; confirmar de novo -> PRONTO com UM documento, 2 chamadas, 2 ENVIOU_IA', async () => {
     const c = await cenario();
     falso.responder(status(503));
     const { previa, final } = await gerar(c);
@@ -1084,7 +1083,7 @@ describe('nada de texto clinico em log, trilha, motivo ou aviso', () => {
     const log = logs.join('\n');
     for (const s of SENSIVEIS) expect(log).not.toContain(s);
     // o cliente loga so status, motivo, latencia e inputChars
-    expect(log).toMatch(/selahia (ok|falhou)/);
+    expect(log).toMatch(/ia (ok|falhou)/);
     let linhas = 0;
     for (const u of usuarios) {
       const dump = await tenant.runComoUsuario(u, async (tx) =>

@@ -64,7 +64,7 @@ export function lerConfigIa(env: NodeJS.ProcessEnv = process.env): IaConfig {
     )
   ) {
     throw new Error(
-      'SELAHIA_API_KEY obrigatoria quando a IA esta habilitada (a chave do app NottaPsiBack, nunca um valor de exemplo)',
+      'SELAHIA_API_KEY obrigatoria quando a IA esta habilitada (a chave do app PraxisPsiBack, nunca um valor de exemplo)',
     );
   }
 

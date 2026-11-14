@@ -122,7 +122,7 @@ describe('SelahIaClient: sucesso', () => {
     expect(c.method).toBe('POST');
     expect(c.url).toBe('/v1/adapters/psicologia/rascunho/gerar');
     expect(c.headers['x-selah-api-key']).toBe(CHAVE);
-    expect(c.headers['x-source-app']).toBe('NottaPsiBack');
+    expect(c.headers['x-source-app']).toBe('PraxisPsiBack');
     expect(c.headers['content-type']).toBe('application/json');
     expect(JSON.parse(c.corpo)).toEqual({
       tipoDocumento: 'evolucao',

@@ -156,7 +156,7 @@ export class SelahIaClient {
         headers: {
           'content-type': 'application/json',
           'x-selah-api-key': this.config.apiKey,
-          'x-source-app': 'NottaPsiBack',
+          'x-source-app': 'PraxisPsiBack',
         },
         body: JSON.stringify({
           tipoDocumento: pedido.tipoDocumento,

@@ -555,7 +555,7 @@ describe('POST confirmar -> executor (itens 20 e 21)', () => {
     expect(falso.chamadas[0]).toEqual({
       caminho: '/v1/adapters/psicologia/rascunho/gerar',
       chave: CHAVE,
-      fonte: 'NottaPsiBack',
+      fonte: 'PraxisPsiBack',
       corpo: {
         tipoDocumento: 'anamnese',
         abordagem: 'TCC',

@@ -66,6 +66,21 @@ describe('rotas de pacientes', () => {
   });
 });
 
+describe('rota autenticada da agenda', () => {
+  const shell = routes.find((r) => r.path === '' && r.children) as Route;
+  const rota = shell.children!.find((r) => r.path === 'agenda')!;
+
+  it('fica no shell protegido para qualquer papel e carrega sob demanda', async () => {
+    expect(shell.canActivate).toContain(authGuard);
+    expect(shell.canActivateChild).toContain(senhaProvisoriaGuard);
+    expect(rota).toBeDefined();
+    expect(rota.canActivate).toBeUndefined();
+    expect(rota.loadComponent).toBeDefined();
+    const componente = await (rota.loadComponent as () => Promise<unknown>)();
+    expect(typeof componente).toBe('function');
+  });
+});
+
 describe('rota publica do termo', () => {
   const rota = routes.find((r) => r.path === 'termo/:token') as Route;
   const shell = routes.find((r) => r.path === '' && r.children) as Route;

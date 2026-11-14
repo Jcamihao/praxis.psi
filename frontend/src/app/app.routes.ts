@@ -45,6 +45,10 @@ export const routes: Routes = [
         loadComponent: () => import('./pacientes/pacientes.page').then((m) => m.PacientesPage),
       },
       {
+        path: 'agenda',
+        loadComponent: () => import('./agenda/agenda.page').then((m) => m.AgendaPage),
+      },
+      {
         path: 'pacientes/novo',
         loadComponent: () =>
           import('./pacientes/paciente-form.page').then((m) => m.PacienteFormPage),

@@ -11,6 +11,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import {
   CircleCheck,
+  CalendarDays,
   House,
   KeyRound,
   LogOut,
@@ -87,6 +88,15 @@ import { WordmarkComponent } from '../ui/wordmark.component';
               [icon]="icones.UserRound"
             >
               Pacientes
+            </a>
+            <a
+              app-nav-item
+              routerLink="/agenda"
+              routerLinkActive
+              ariaCurrentWhenActive="page"
+              [icon]="icones.CalendarDays"
+            >
+              Agenda
             </a>
             @if (ehAdmin()) {
               <a
@@ -372,6 +382,7 @@ export class ShellComponent {
 
   readonly icones = {
     CircleCheck,
+    CalendarDays,
     House,
     KeyRound,
     LogOut,

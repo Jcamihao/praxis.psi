@@ -89,6 +89,10 @@ export async function apagarClinicas(ids: string[]) {
           // so sai com o desvio acima (trigger documento_imutavel).
           // GeracaoIa (pedido de IA) aponta para Documento (FK RESTRICT): sai antes.
           await tx.geracaoIa.deleteMany({ where: { psicologoId } });
+          // Agenda Google (item 71): compromissos apontam para paciente e integracao; ambas
+          // tabelas nao tem DELETE para o app e usam FKs RESTRICT.
+          await tx.compromisso.deleteMany({ where: { psicologoId } });
+          await tx.integracaoGoogle.deleteMany({ where: { psicologoId } });
           await tx.documento.deleteMany({ where: { psicologoId } });
           await tx.paciente.deleteMany({ where: { psicologoId } });
           // Sessao (item 46): FK RESTRICT para Psicologo, sem DELETE para o app.

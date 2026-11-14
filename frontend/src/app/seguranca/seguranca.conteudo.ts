@@ -24,7 +24,7 @@ export interface ConteudoSeguranca {
 }
 
 export const CONTEUDO_SEGURANCA: ConteudoSeguranca = {
-  atualizadoEm: '2026-11-11',
+  atualizadoEm: '2026-11-13',
   abertura:
     'Esta página mostra o que o praxis.psi faz hoje, com os limites de cada proteção, e o que ainda não está pronto.',
   secoes: [
@@ -80,6 +80,13 @@ export const CONTEUDO_SEGURANCA: ConteudoSeguranca = {
           titulo: 'O consentimento do paciente é registrado.',
           texto:
             'Fica guardado com a versão do termo e a data, pode ser revogado, e o paciente pode aceitar por um link de uso único que vale por 7 dias.',
+        },
+        {
+          id: 'agenda-google',
+          status: 'feito',
+          titulo: 'Agenda integrada ao Google sem expor o paciente no evento.',
+          texto:
+            'O psicólogo conecta uma conta Google pessoal ou do consultório. O praxis.psi cria, altera e cancela apenas eventos que ele criou, com título genérico e sem nome do paciente, convite, descrição, local ou anexo. O token de acesso e o link do Meet ficam cifrados no banco. A conexão real ainda depende da configuração e verificação do OAuth pelo Google; lembretes e envio do link ao paciente ainda não existem.',
         },
         {
           id: 'sessao',

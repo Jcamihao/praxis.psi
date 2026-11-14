@@ -13,6 +13,7 @@ import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SaudeController } from './saude/saude.controller';
 import { TransferenciasModule } from './transferencias/transferencias.module';
+import { AgendaGoogleModule } from './agenda-google/agenda-google.module';
 
 @Module({
   imports: [
@@ -29,6 +30,7 @@ import { TransferenciasModule } from './transferencias/transferencias.module';
     IaModule,
     GeracaoIaModule,
     TransferenciasModule,
+    AgendaGoogleModule,
   ],
   controllers: [SaudeController],
 })

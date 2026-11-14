@@ -54,6 +54,11 @@ describe('ShellComponent', () => {
     expect(a?.textContent?.trim()).toBe('Segurança');
   });
 
+  it('menu tem o item Agenda para /agenda', () => {
+    const a = el().querySelector('header nav a[href="/agenda"]');
+    expect(a?.textContent?.trim()).toBe('Agenda');
+  });
+
   it('mostra o nome da clinica e do psicologo no cabecalho', () => {
     const topo = el().querySelector('header')!.textContent!;
     expect(topo).toContain('Clinica Horizonte');

@@ -49,6 +49,8 @@ model Psicologo {
   pacientes       Paciente[]
   auditorias      Auditoria[]
   sessoes         Sessao[]
+  integracoesGoogle IntegracaoGoogle[]
+  compromissos      Compromisso[]
   pedidosOrigem   PedidoTransferencia[] @relation("PedidoOrigem")
   pedidosDestino  PedidoTransferencia[] @relation("PedidoDestino")
   pedidosCriados  PedidoTransferencia[] @relation("PedidoCriador")
@@ -79,6 +81,7 @@ model Paciente {
   consentimentos    Consentimento[]
   convites          ConviteConsentimento[]
   documentos        Documento[]
+  compromissos      Compromisso[]
 
   // Alvo das FKs compostas das filhas (sessao, documento...): inclui o dono.
   @@unique([id, psicologoId, clinicaId])
@@ -237,6 +240,46 @@ model Sessao {
 
   @@index([clinicaId, psicologoId])
   @@index([familia])
+}
+
+// Agenda do psicologo. Nunca inclui nome de paciente: so ids, datas e estados.
+model IntegracaoGoogle {
+  id                  String        @id
+  clinicaId           String
+  psicologoId         String
+  psicologo           Psicologo     @relation(fields: [psicologoId, clinicaId], references: [id, clinicaId], onDelete: Restrict)
+  tipoConta           String
+  refreshTokenCifrado String
+  conectadoEm         DateTime
+  revogadoEm          DateTime?
+  compromissos        Compromisso[]
+
+  @@unique([id, psicologoId, clinicaId])
+  @@index([clinicaId, psicologoId])
+}
+
+model Compromisso {
+  id             String            @id
+  clinicaId      String
+  psicologoId    String
+  psicologo      Psicologo         @relation(fields: [psicologoId, clinicaId], references: [id, clinicaId], onDelete: Restrict)
+  pacienteId     String
+  paciente       Paciente          @relation(fields: [pacienteId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  integracaoId   String?
+  integracao     IntegracaoGoogle? @relation(fields: [integracaoId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  inicio         DateTime
+  fim            DateTime
+  modalidade     String
+  estado         String            @default("AGENDADO")
+  googleEventId  String?
+  meetUrlCifrada String?
+  sincronizacao  String            @default("PENDENTE")
+  criadoEm       DateTime          @default(now())
+  atualizadoEm   DateTime          @updatedAt
+
+  @@unique([id, psicologoId, clinicaId])
+  @@index([clinicaId, psicologoId, inicio])
+  @@index([clinicaId, psicologoId, pacienteId, inicio])
 }
 
 // Transferencia de pacientes (item 67): pedido do ADMIN, aceite do DESTINO, lotes executados pelo

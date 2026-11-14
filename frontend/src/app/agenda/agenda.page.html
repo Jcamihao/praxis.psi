@@ -1,0 +1,282 @@
+<section class="agenda" aria-labelledby="ag-titulo">
+  <header class="cabecalho">
+    <div>
+      <p class="sobretitulo">CONSULTÓRIO</p>
+      <h1 id="ag-titulo">Agenda</h1>
+      <p class="descricao">Organize seus compromissos da semana.</p>
+    </div>
+    <button app-button id="ag-novo" type="button" (click)="abrirNovo()">Novo compromisso</button>
+  </header>
+
+  @if (mensagem()) {
+    <p class="aviso" role="status" aria-live="polite">
+      <lucide-icon [img]="icones.CircleCheck" [size]="18" />{{ mensagem() }}
+    </p>
+  }
+  @if (erroGeral()) {
+    <p class="erro-geral" role="alert">
+      <lucide-icon [img]="icones.CircleAlert" [size]="18" />{{ erroGeral() }}
+    </p>
+  }
+
+  <section class="google painel" aria-labelledby="ag-google-titulo">
+    <div class="google-texto">
+      <p class="sobretitulo">SINCRONIZAÇÃO</p>
+      <h2 id="ag-google-titulo">Google Agenda e Meet</h2>
+      @if (google()?.conectado) {
+        <p>
+          Conta
+          {{ google()?.tipoConta === 'CONSULTORIO' ? 'do consultório' : 'pessoal' }} conectada.
+        </p>
+      } @else {
+        <p>Conecte uma conta para criar eventos e links do Meet.</p>
+      }
+    </div>
+    @if (google()?.conectado) {
+      @if (!confirmarDesconexao()) {
+        <button
+          app-button
+          id="ag-desconectar"
+          type="button"
+          variant="soft"
+          [disabled]="desconectando()"
+          (click)="pedirDesconexao()"
+        >
+          Desconectar
+        </button>
+      } @else {
+        <div class="confirmacao" role="group" aria-label="Confirmar desconexão do Google">
+          <span>Desconectar esta conta?</span>
+          <button
+            app-button
+            id="ag-cancelar-desconexao"
+            type="button"
+            variant="soft"
+            (click)="cancelarDesconexao()"
+          >
+            Manter conta
+          </button>
+          <button app-button type="button" [disabled]="desconectando()" (click)="desconectar()">
+            Desconectar
+          </button>
+        </div>
+      }
+    } @else {
+      <div class="conectar">
+        <label for="ag-tipo-conta">Tipo de conta</label>
+        <select
+          id="ag-tipo-conta"
+          [value]="contaEscolhida()"
+          (change)="contaEscolhida.set($any($event.target).value)"
+        >
+          <option value="PESSOAL">Pessoal</option>
+          <option value="CONSULTORIO">Consultório</option>
+        </select>
+        <button
+          app-button
+          id="ag-conectar"
+          type="button"
+          [disabled]="conectando()"
+          (click)="iniciarOAuth()"
+        >
+          {{ conectando() ? 'Conectando…' : 'Conectar Google' }}
+        </button>
+      </div>
+    }
+  </section>
+
+  @if (formularioAberto()) {
+    <section class="formulario painel" aria-labelledby="ag-form-titulo">
+      <div class="form-titulo">
+        <div>
+          <p class="sobretitulo">COMPROMISSO</p>
+          <h2 id="ag-form-titulo">
+            {{ compromissoEditando() ? 'Editar compromisso' : 'Novo compromisso' }}
+          </h2>
+        </div>
+        <button
+          class="fechar"
+          type="button"
+          aria-label="Fechar formulário"
+          (click)="fecharFormulario()"
+        >
+          ×
+        </button>
+      </div>
+      <form [formGroup]="form" (ngSubmit)="salvar()" novalidate>
+        <div class="campos">
+          <div class="campo campo-paciente">
+            <label for="ag-paciente">{{
+              compromissoEditando() ? 'Paciente (não alterável)' : 'Paciente'
+            }}</label>
+            <select
+              id="ag-paciente"
+              formControlName="pacienteId"
+              [attr.aria-invalid]="erroCampo('pacienteId') ? 'true' : null"
+              [attr.aria-describedby]="erroCampo('pacienteId') ? 'ag-erro-pacienteId' : null"
+            >
+              <option value="">Escolha um paciente</option>
+              @for (p of pacientes(); track p.id) {
+                <option [value]="p.id">{{ p.nome }}</option>
+              }
+            </select>
+            @if (erroCampo('pacienteId')) {
+              <span class="erro-campo" id="ag-erro-pacienteId">{{ erroCampo('pacienteId') }}</span>
+            }
+          </div>
+          <div class="campo">
+            <label for="ag-inicio">Início</label>
+            <input
+              id="ag-inicio"
+              type="datetime-local"
+              formControlName="inicio"
+              [attr.aria-invalid]="erroCampo('inicio') ? 'true' : null"
+              [attr.aria-describedby]="erroCampo('inicio') ? 'ag-erro-inicio' : null"
+            />
+            @if (erroCampo('inicio')) {
+              <span class="erro-campo" id="ag-erro-inicio">{{ erroCampo('inicio') }}</span>
+            }
+          </div>
+          <div class="campo">
+            <label for="ag-fim">Fim</label>
+            <input
+              id="ag-fim"
+              type="datetime-local"
+              formControlName="fim"
+              [attr.aria-invalid]="erroCampo('fim') ? 'true' : null"
+              [attr.aria-describedby]="erroCampo('fim') ? 'ag-erro-fim' : null"
+            />
+            @if (erroCampo('fim')) {
+              <span class="erro-campo" id="ag-erro-fim">{{ erroCampo('fim') }}</span>
+            }
+          </div>
+          <div class="campo">
+            <label for="ag-modalidade">Modalidade</label>
+            <select id="ag-modalidade" formControlName="modalidade">
+              <option value="PRESENCIAL">Presencial</option>
+              <option value="REMOTA">Remota (Google Meet)</option>
+            </select>
+          </div>
+        </div>
+        @if (erroGeral()) {
+          <p class="erro-campo" role="alert">{{ erroGeral() }}</p>
+        }
+        <div class="acoes-form">
+          <button app-button id="ag-salvar" type="submit" [disabled]="ocupado()">
+            {{ ocupado() ? 'Salvando…' : 'Salvar compromisso' }}
+          </button>
+          <button
+            app-button
+            type="button"
+            variant="soft"
+            [disabled]="ocupado()"
+            (click)="fecharFormulario()"
+          >
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </section>
+  }
+
+  <section class="semana" aria-label="Agenda semanal">
+    <div class="controles-semana">
+      <div>
+        <p class="sobretitulo">SEMANA</p>
+        <h2>{{ semanaLabel() }}</h2>
+      </div>
+      <div class="navegacao-semana" aria-label="Navegar entre semanas">
+        <button type="button" aria-label="Semana anterior" (click)="moverSemana(-7)">‹</button>
+        <button type="button" (click)="irHoje()">Hoje</button>
+        <button type="button" aria-label="Próxima semana" (click)="moverSemana(7)">›</button>
+      </div>
+    </div>
+    @if (carregando()) {
+      <p class="estado-lista" role="status">Carregando agenda…</p>
+    }
+    @if (erroCarga()) {
+      <div class="estado-lista erro-lista" role="alert">
+        <p>Não foi possível carregar a agenda.</p>
+        <button app-button type="button" variant="soft" (click)="carregarAgenda()">
+          Tentar de novo
+        </button>
+      </div>
+    }
+    <div class="grade">
+      @for (dia of dias(); track dia.chave) {
+        <section
+          class="dia"
+          [class.dia-hoje]="dia.hoje"
+          [attr.aria-label]="dia.rotulo + ', ' + dia.chave"
+        >
+          <header class="dia-cabecalho">
+            <span>{{ dia.rotulo }}</span>
+            <time [attr.datetime]="dia.chave">{{ dia.data.getDate() }}</time>
+          </header>
+          @if (!dia.compromissos.length && !carregando()) {
+            <p class="vazio-dia">Sem compromissos</p>
+          }
+          @for (c of dia.compromissos; track c.id) {
+            <article
+              class="compromisso"
+              [attr.data-estado]="c.estado"
+              [attr.aria-labelledby]="'ag-item-' + c.id"
+            >
+              <h3 [id]="'ag-item-' + c.id" tabindex="-1">{{ nomePaciente(c.pacienteId) }}</h3>
+              <p class="horario">
+                {{ hora(c.inicio) }}–{{ hora(c.fim) }} ·
+                {{ c.modalidade === 'REMOTA' ? 'Remota' : 'Presencial' }}
+              </p>
+              <p class="estado">
+                {{ rotuloEstado(c.estado) }} · {{ rotuloSincronizacao(c.sincronizacao) }}
+              </p>
+              @if (c.estado === 'AGENDADO') {
+                <div class="acoes-cartao">
+                  <button
+                    type="button"
+                    [attr.aria-label]="'Editar compromisso de ' + nomePaciente(c.pacienteId)"
+                    (click)="editar(c)"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    [id]="'ag-cancelar-pedir-' + c.id"
+                    (click)="pedirCancelamento(c)"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+                @if (compromissoConfirmando() === c.id) {
+                  <div class="confirmacao-cartao" role="group" aria-label="Confirmar cancelamento">
+                    <span>Cancelar compromisso?</span>
+                    <button
+                      type="button"
+                      [id]="'ag-cancelar-' + c.id"
+                      (click)="cancelarCancelamento(c.id)"
+                    >
+                      Manter
+                    </button>
+                    <button type="button" [disabled]="ocupado()" (click)="cancelarCompromisso(c)">
+                      Confirmar
+                    </button>
+                  </div>
+                } @else {
+                  <div class="acoes-cartao">
+                    <button type="button" (click)="marcar(c, 'REALIZADO')">Realizado</button>
+                    <button type="button" (click)="marcar(c, 'FALTOU')">Faltou</button>
+                  </div>
+                }
+              }
+              @if (c.meetUrl && c.estado === 'AGENDADO') {
+                <a class="meet" [href]="c.meetUrl" target="_blank" rel="noopener noreferrer"
+                  >Abrir Google Meet</a
+                >
+              }
+            </article>
+          }
+        </section>
+      }
+    </div>
+  </section>
+</section>

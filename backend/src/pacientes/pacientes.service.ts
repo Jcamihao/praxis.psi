@@ -8,7 +8,7 @@ import {
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import type { Paciente, Prisma } from '@prisma/client';
+import { Prisma, type Documento, type Paciente } from '@prisma/client';
 import type { UsuarioAutenticado } from '../auth/jwt-auth.guard';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { ConsentimentoService } from '../consentimento/consentimento.service';
@@ -18,21 +18,28 @@ import {
 } from '../criptografia/criptografia.service';
 import { aadGeracao } from '../geracao-ia/geracao-ia.tipos';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
-import type {
-  CriarPacienteDto,
-  EditarPacienteDto,
-  ExcluirPacienteDto,
-} from './pacientes.dto';
+import type { CriarPacienteDto, EditarPacienteDto } from './pacientes.dto';
 
 const TETO_LISTA = 500;
 const NAO_ENCONTRADO = 'Paciente nao encontrado';
-// Exportacao em um arquivo so: acima disso, 413 com mensagem (sem paginar um prontuario).
-export const TETO_EXPORTACAO_DOCUMENTOS = 5000;
-// Tombstones (item 26): textos fixos cifrados com o AAD de cada linha. Nao sao dado pessoal.
-const EXCLUIDO_NOME = '[paciente excluído]';
-const EXCLUIDO_CONTEUDO = '[conteúdo excluído a pedido do titular]';
-const EXCLUIDO_TEXTO = '[texto excluído a pedido do titular]';
-const EXCLUIDO_MAPA = '[]';
+// Exclusao (item 26): texto FIXO e nao clinico no lugar do conteudo. Cada um e cifrado com o AAD
+// da propria linha (nunca reaproveitado de outra).
+const TOMBSTONE_NOME = 'Paciente excluido';
+const TOMBSTONE_CONTEUDO = 'Conteudo excluido a pedido (LGPD)';
+// O mapa da geracao e uma LISTA JSON (o executor itera sobre ele).
+const TOMBSTONE_MAPA = '[]';
+// Exportacao (item 26, portabilidade): formato versionado. Teto de 2000 linhas por lista (documentos,
+// consentimentos e convites): acima disso = 413, sem montar o arquivo em memoria.
+export const VERSAO_EXPORTACAO = 1;
+const TETO_EXPORTACAO = 2000;
+const EXPORTACAO_GRANDE =
+  'Paciente com historico grande demais para exportar de uma vez';
+// Texto fixo: o arquivo sai com dado clinico em claro. Sem palavras de segredo (o e2e confere).
+const AVISO_EXPORTACAO =
+  'Este arquivo contem dado clinico em claro. Guarde com seguranca e nao o envie por canal sem protecao.';
+// SQLSTATE e codigo da funcao: P0002 = no_data_found; 22023 = tombstone faltando (corrida).
+const SQL_NAO_ENCONTRADO = 'P0002';
+const SQL_TOMBSTONE_AUSENTE = '22023';
 
 // campo da API -> coluna cifrada. A coluna entra no AAD (cifrado nao troca de coluna).
 const COLUNAS = {
@@ -137,6 +144,190 @@ export class PacientesService {
     return { ...this.paraResposta(linha), consentimento: estado };
   }
 
+  // Exportacao do paciente (LGPD, item 26): tudo o que o sistema guarda sobre UM paciente seu, em
+  // claro. UMA transacao: as leituras, a decifra e a auditoria EXPORTOU. Se a decifra falha, a
+  // auditoria nao e gravada e nada parcial sai (500). Sem I/O de rede. 404 = mesmo do resto.
+  // Fora do arquivo: GeracaoIa (texto anonimizado e mapa sao transitorios), trilha de auditoria,
+  // hashes, tokens, colunas *Cifrado e termo de consentimento (texto longo; sai so a versao).
+  async exportar(user: UsuarioAutenticado, id: string) {
+    const dono = {
+      pacienteId: id,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    };
+    return this.tenant.runComoUsuario(user, async (tx) => {
+      const paciente = await this.buscar(tx, user, id);
+      // 404 nao grava: nada foi exportado.
+      if (!paciente) throw new NotFoundException(NAO_ENCONTRADO);
+      // Teto = TETO + 1 linhas: basta saber se passou do limite, sem ler mais que isso.
+      const consentimentos = await tx.consentimento.findMany({
+        where: dono,
+        orderBy: { seq: 'asc' },
+        take: TETO_EXPORTACAO + 1,
+        select: {
+          id: true,
+          seq: true,
+          evento: true,
+          termoVersao: true,
+          origem: true,
+          conviteId: true,
+          criadoEm: true,
+        },
+      });
+      const documentos = await tx.documento.findMany({
+        where: dono,
+        orderBy: { criadoEm: 'asc' },
+        take: TETO_EXPORTACAO + 1,
+      });
+      const convites = await tx.conviteConsentimento.findMany({
+        where: dono,
+        orderBy: { criadoEm: 'asc' },
+        take: TETO_EXPORTACAO + 1,
+        select: {
+          id: true,
+          estado: true,
+          criadoEm: true,
+          expiraEm: true,
+          usadoEm: true,
+        },
+      });
+      if (
+        documentos.length > TETO_EXPORTACAO ||
+        consentimentos.length > TETO_EXPORTACAO ||
+        convites.length > TETO_EXPORTACAO
+      ) {
+        throw new PayloadTooLargeException(EXPORTACAO_GRANDE);
+      }
+      const corpo = {
+        versao: VERSAO_EXPORTACAO,
+        geradoEm: new Date().toISOString(),
+        paciente: {
+          ...this.paraResposta(paciente),
+          atualizadoEm: paciente.atualizadoEm,
+        },
+        consentimentos: consentimentos.map((c) => ({
+          id: c.id,
+          seq: c.seq,
+          evento: c.evento,
+          termoVersao: c.termoVersao,
+          origem: c.origem,
+          conviteId: c.conviteId,
+          registradoEm: c.criadoEm,
+        })),
+        documentos: documentos.map((d) => ({
+          id: d.id,
+          tipo: d.tipo,
+          status: d.status,
+          dataSessao: d.dataSessao
+            ? d.dataSessao.toISOString().slice(0, 10)
+            : null,
+          conteudo: this.textoDocumento(d),
+          criadoEm: d.criadoEm,
+          atualizadoEm: d.atualizadoEm,
+          aprovadoEm: d.aprovadoEm,
+          substituiId: d.substituiId,
+        })),
+        convites: convites.map((c) => ({
+          id: c.id,
+          estado: c.estado,
+          criadoEm: c.criadoEm,
+          expiraEm: c.expiraEm,
+          usadoEm: c.usadoEm,
+        })),
+        aviso: AVISO_EXPORTACAO,
+      };
+      // Trilha na MESMA transacao: sem ela, o arquivo nao sai.
+      await this.auditoria.registrar(tx, user, 'EXPORTOU', 'Paciente', id);
+      return corpo;
+    });
+  }
+
+  // Texto de uma nota para a exportacao. Falha = 500 generico (nunca parcial), so o tipo no log.
+  private textoDocumento(d: Documento): string {
+    try {
+      return this.cripto.decifrar(
+        d.clinicaId,
+        d.conteudoCifrado,
+        aadDe('Documento', 'conteudoCifrado', d.id, d.psicologoId),
+      );
+    } catch (e) {
+      this.logger.error(`falha ao decifrar documento: ${(e as Error).name}`);
+      throw new InternalServerErrorException();
+    }
+  }
+
+  // Exclusao por ANONIMIZACAO (LGPD, item 26). Tudo numa transacao: a funcao SQL troca o
+  // conteudo cifrado por tombstones (que o app calcula aqui) e marca excluidoEm. Sem I/O de rede.
+  async excluir(user: UsuarioAutenticado, id: string) {
+    const dono = { clinicaId: user.clinicaId, psicologoId: user.psicologoId };
+    try {
+      const excluidoEm = await this.tenant.runComoUsuario(user, async (tx) => {
+        // Sem pre-checagem: inexistente, alheio e ja excluido saem todos como P0002 da funcao
+        // (mesmo 404), que tambem trava a linha do paciente.
+        const docs = await tx.documento.findMany({
+          where: { pacienteId: id, ...dono },
+          select: { id: true },
+        });
+        // Geracao PRONTA ja nao tem texto cifrado (zerado no PRONTO): fica como esta.
+        const geracoes = await tx.geracaoIa.findMany({
+          where: { pacienteId: id, ...dono, estado: { not: 'PRONTO' } },
+          select: { id: true },
+        });
+        const tombDocs: Record<string, string> = {};
+        for (const d of docs) {
+          tombDocs[d.id] = this.cripto.cifrar(
+            user.clinicaId,
+            TOMBSTONE_CONTEUDO,
+            aadDe('Documento', 'conteudoCifrado', d.id, user.psicologoId),
+          );
+        }
+        const tombGer: Record<string, { texto: string; mapa: string }> = {};
+        for (const g of geracoes) {
+          tombGer[g.id] = {
+            texto: this.cripto.cifrar(
+              user.clinicaId,
+              TOMBSTONE_CONTEUDO,
+              aadGeracao('textoCifrado', g.id, user.psicologoId),
+            ),
+            mapa: this.cripto.cifrar(
+              user.clinicaId,
+              TOMBSTONE_MAPA,
+              aadGeracao('mapaCifrado', g.id, user.psicologoId),
+            ),
+          };
+        }
+        const nomeT = this.cripto.cifrar(
+          user.clinicaId,
+          TOMBSTONE_NOME,
+          aadDe('Paciente', 'nomeCifrado', id, user.psicologoId),
+        );
+        const [linha] = await tx.$queryRaw<{ excluidoEm: Date }[]>`
+          SELECT anonimizar_paciente(${id}, ${nomeT}, ${JSON.stringify(tombDocs)}::jsonb, ${JSON.stringify(tombGer)}::jsonb) AS "excluidoEm"`;
+        // Trilha na MESMA transacao: se ela falhar, a exclusao inteira desfaz.
+        await this.auditoria.registrar(tx, user, 'EXCLUIU', 'Paciente', id);
+        return linha.excluidoEm;
+      });
+      return { excluidoEm: excluidoEm.toISOString() };
+    } catch (e) {
+      throw this.traduzirErroDaFuncao(e);
+    }
+  }
+
+  // Erro da funcao SQL vira resposta de negocio; qualquer outro erro sobe como esta.
+  private traduzirErroDaFuncao(e: unknown): unknown {
+    if (e instanceof Prisma.PrismaClientKnownRequestError) {
+      const codigo = (e.meta as { code?: string } | undefined)?.code;
+      if (codigo === SQL_NAO_ENCONTRADO)
+        return new NotFoundException(NAO_ENCONTRADO);
+      if (codigo === SQL_TOMBSTONE_AUSENTE) {
+        return new ConflictException(
+          'Paciente mudou durante a exclusao; tente de novo',
+        );
+      }
+    }
+    return e;
+  }
+
   async atualizar(
     user: UsuarioAutenticado,
     id: string,
@@ -164,7 +355,6 @@ export class PacientesService {
     return this.paraResposta(linha);
   }
 
-  // Excluido (item 26) = 404, como alheio e inexistente.
   private buscar(
     tx: Prisma.TransactionClient,
     user: UsuarioAutenticado,
@@ -178,214 +368,6 @@ export class PacientesService {
         excluidoEm: null,
       },
     });
-  }
-
-  // LGPD (item 26): tudo que o psicologo dono tem do paciente, em um JSON. Auditoria EXPORTOU na
-  // mesma transacao. Nunca inclui hash, token, coluna *Cifrado, texto da IA nem mapa.
-  async exportar(
-    user: UsuarioAutenticado,
-    id: string,
-    teto = TETO_EXPORTACAO_DOCUMENTOS,
-  ) {
-    const dono = { clinicaId: user.clinicaId, psicologoId: user.psicologoId };
-    const colhido = await this.tenant.runComoUsuario(user, async (tx) => {
-      const paciente = await tx.paciente.findFirst({
-        where: { id, ...dono, excluidoEm: null },
-      });
-      if (!paciente) return null;
-      const total = await tx.documento.count({
-        where: { pacienteId: id, ...dono },
-      });
-      if (total > teto) {
-        throw new PayloadTooLargeException(
-          `Paciente com documentos demais para exportar em um arquivo (limite ${teto})`,
-        );
-      }
-      const documentos = await tx.documento.findMany({
-        where: { pacienteId: id, ...dono },
-        orderBy: { criadoEm: 'asc' },
-      });
-      const consentimentos = await tx.consentimento.findMany({
-        where: { pacienteId: id, ...dono },
-        orderBy: { seq: 'asc' },
-      });
-      const convites = await tx.conviteConsentimento.findMany({
-        where: { pacienteId: id, ...dono },
-        orderBy: { criadoEm: 'asc' },
-      });
-      const geracoes = await tx.geracaoIa.findMany({
-        where: { pacienteId: id, ...dono },
-        orderBy: { criadoEm: 'asc' },
-      });
-      // Acessos: so as linhas deste psicologo sobre o paciente e os seus documentos/pedidos.
-      const recursoIds = [
-        id,
-        ...documentos.map((d) => d.id),
-        ...geracoes.map((g) => g.id),
-      ];
-      const acessos = await tx.auditoria.findMany({
-        where: {
-          ...dono,
-          recurso: {
-            in: ['Paciente', 'Documento', 'GeracaoIa', 'Consentimento'],
-          },
-          recursoId: { in: recursoIds },
-        },
-        orderBy: { criadoEm: 'asc' },
-        select: { criadoEm: true, acao: true, recurso: true },
-      });
-      await this.auditoria.registrar(tx, user, 'EXPORTOU', 'Paciente', id);
-      return {
-        paciente,
-        documentos,
-        consentimentos,
-        convites,
-        geracoes,
-        acessos,
-      };
-    });
-    if (!colhido) throw new NotFoundException(NAO_ENCONTRADO);
-    const {
-      paciente,
-      documentos,
-      consentimentos,
-      convites,
-      geracoes,
-      acessos,
-    } = colhido;
-    return {
-      versao: 1,
-      geradoEm: new Date().toISOString(),
-      paciente: this.paraResposta(paciente),
-      consentimentos: consentimentos.map((c) => ({
-        seq: c.seq,
-        evento: c.evento,
-        origem: c.origem,
-        termoVersao: c.termoVersao,
-        termoTexto: c.termoTexto,
-        criadoEm: c.criadoEm,
-      })),
-      documentos: documentos.map((d) => ({
-        id: d.id,
-        tipo: d.tipo,
-        status: d.status,
-        dataSessao: d.dataSessao
-          ? d.dataSessao.toISOString().slice(0, 10)
-          : null,
-        geradoPorIa: d.geradoPorIa,
-        substituiId: d.substituiId,
-        criadoEm: d.criadoEm,
-        aprovadoEm: d.aprovadoEm,
-        conteudo: this.decifrarDe(
-          d.clinicaId,
-          d.conteudoCifrado,
-          aadDe('Documento', 'conteudoCifrado', d.id, d.psicologoId),
-        ),
-      })),
-      convites: convites.map((c) => ({
-        estado: c.estado,
-        criadoEm: c.criadoEm,
-        expiraEm: c.expiraEm,
-        usadoEm: c.usadoEm,
-      })),
-      pedidosDeIa: geracoes.map((g) => ({
-        id: g.id,
-        tipoDocumento: g.tipoDocumento,
-        estado: g.estado,
-        criadoEm: g.criadoEm,
-        finalizadoEm: g.finalizadoEm,
-        documentoId: g.documentoId,
-      })),
-      acessos,
-    };
-  }
-
-  // Exclusao por ANONIMIZACAO (item 26): a funcao do banco troca o cifrado por tombstones validos,
-  // apaga os identificadores e cancela convites. Tudo numa transacao com a auditoria EXCLUIU.
-  async excluir(user: UsuarioAutenticado, id: string, dto: ExcluirPacienteDto) {
-    // O pipe ja recusa; a conferencia aqui impede que outro chamador pule a confirmacao.
-    if (dto.confirmacao !== 'EXCLUIR') {
-      throw new BadRequestException('Confirmacao invalida');
-    }
-    const dono = { clinicaId: user.clinicaId, psicologoId: user.psicologoId };
-    const excluidoEm = await this.tenant.runComoUsuario(user, async (tx) => {
-      const paciente = await tx.paciente.findFirst({
-        where: { id, ...dono, excluidoEm: null },
-        select: { id: true },
-      });
-      if (!paciente) return null;
-      const documentos = await tx.documento.findMany({
-        where: { pacienteId: id, ...dono },
-        select: { id: true },
-      });
-      const geracoes = await tx.geracaoIa.findMany({
-        where: { pacienteId: id, ...dono, estado: { not: 'PRONTO' } },
-        select: { id: true },
-      });
-      const { psicologoId, clinicaId } = user;
-      const cifrar = (texto: string, aad: string) =>
-        this.cripto.cifrar(clinicaId, texto, aad);
-      const tombDocs = Object.fromEntries(
-        documentos.map((d) => [
-          d.id,
-          cifrar(
-            EXCLUIDO_CONTEUDO,
-            aadDe('Documento', 'conteudoCifrado', d.id, psicologoId),
-          ),
-        ]),
-      );
-      const tombGer = Object.fromEntries(
-        geracoes.map((g) => [
-          g.id,
-          {
-            texto: cifrar(
-              EXCLUIDO_TEXTO,
-              aadGeracao('textoCifrado', g.id, psicologoId),
-            ),
-            mapa: cifrar(
-              EXCLUIDO_MAPA,
-              aadGeracao('mapaCifrado', g.id, psicologoId),
-            ),
-          },
-        ]),
-      );
-      const tombNome = cifrar(
-        EXCLUIDO_NOME,
-        aadDe('Paciente', 'nomeCifrado', id, psicologoId),
-      );
-      try {
-        const [linha] = await tx.$queryRaw<{ excluidoEm: Date }[]>`
-          SELECT anonimizar_paciente(${id}, ${tombNome}, ${JSON.stringify(tombDocs)}::jsonb, ${JSON.stringify(tombGer)}::jsonb) AS "excluidoEm"`;
-        await this.auditoria.registrar(tx, user, 'EXCLUIU', 'Paciente', id);
-        return linha.excluidoEm;
-      } catch (e) {
-        // Erro da funcao: a transacao inteira volta (nada e gravado). So o tipo vai ao log.
-        const msg = (e as Error).message ?? '';
-        if (msg.includes('Paciente nao encontrado')) {
-          throw new NotFoundException(NAO_ENCONTRADO);
-        }
-        if (msg.includes('Tombstone')) {
-          throw new ConflictException(
-            'Paciente mudou durante a exclusao: tente de novo',
-          );
-        }
-        this.logger.error(`falha ao excluir paciente: ${(e as Error).name}`);
-        throw new InternalServerErrorException();
-      }
-    });
-    if (!excluidoEm) throw new NotFoundException(NAO_ENCONTRADO);
-    return { ok: true, excluidoEm: excluidoEm.toISOString() };
-  }
-
-  private decifrarDe(clinicaId: string, valor: string, aad: string): string {
-    try {
-      return this.cripto.decifrar(clinicaId, valor, aad);
-    } catch (e) {
-      this.logger.error(
-        `falha ao decifrar na exportacao: ${(e as Error).name}`,
-      );
-      throw new InternalServerErrorException();
-    }
   }
 
   // Cifra so os campos presentes (undefined = nao mexe; null = limpa, so nos opcionais).

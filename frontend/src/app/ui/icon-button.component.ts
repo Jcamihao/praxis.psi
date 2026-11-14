@@ -18,6 +18,7 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       flex: none;
       place-items: center;
       padding: 0;
+      font: inherit;
       color: var(--text-inverse);
       background: var(--btn-primary-bg);
       border: 0;
@@ -40,7 +41,7 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       background: var(--accent);
     }
     :host([data-tone='accent']:hover) {
-      background: var(--pink-400);
+      background: var(--accent-hover);
     }
   `,
 })

@@ -32,7 +32,7 @@
   display: grid;
   gap: var(--space-5);
   width: 100%;
-  max-width: 44rem;
+  max-width: 72rem;
   padding: var(--space-8);
   background: var(--surface-day);
   border-radius: var(--radius-card);
@@ -71,7 +71,7 @@
 }
 .leitura-faixa {
   width: 100%;
-  max-width: 44rem;
+  max-width: 72rem;
   margin: 0;
   padding: var(--space-4) var(--space-5);
   background: var(--blue-300);
@@ -83,6 +83,10 @@
 }
 .leitura-faixa-ia {
   background: var(--yellow-300);
+}
+// Prazo de descarte perto do fim: mesmo destaque de aviso do app (o texto ja diz o prazo).
+.leitura-faixa-urgente {
+  background: var(--pink-200);
 }
 .leitura-corrige {
   margin: 0;
@@ -103,4 +107,10 @@
   p {
     margin: 0;
   }
+}
+
+// Escala do manual de marca: faixas de aviso em legenda 14px (Text Medium), com o destaque de fundo.
+.leitura-faixa {
+  font-size: var(--fs-legenda);
+  font-weight: var(--fw-medium);
 }

@@ -27,6 +27,7 @@ import { SessaoStore } from '../core/sessao.store';
 import { AvatarComponent } from '../ui/avatar.component';
 import { IconButtonComponent } from '../ui/icon-button.component';
 import { NavItemComponent } from '../ui/nav-item.component';
+import { WordmarkComponent } from '../ui/wordmark.component';
 
 // Sidebar escura flutuante do design system (196px, raio 18). Abaixo de 832px vira barra
 // superior com menu recolhivel (botao com aria-expanded). Com senha provisoria nao ha
@@ -42,14 +43,15 @@ import { NavItemComponent } from '../ui/nav-item.component';
     AvatarComponent,
     IconButtonComponent,
     NavItemComponent,
+    WordmarkComponent,
   ],
   template: `
     <header class="lateral" [class.aberto]="menuAberto()" [class.sem-menu]="obrigatoria()">
       <div class="lateral-topo">
         @if (obrigatoria()) {
-          <span class="marca">Notta.psi</span>
+          <span class="marca"><app-wordmark /></span>
         } @else {
-          <a class="marca" routerLink="/">Notta.psi</a>
+          <a class="marca" routerLink="/"><app-wordmark /></a>
           <button
             #alternar
             app-icon-button
@@ -202,22 +204,25 @@ import { NavItemComponent } from '../ui/nav-item.component';
       gap: 36px;
       min-height: 100vh;
       min-height: 100dvh;
-      padding: 22px 24px;
+      /* Menu de ponta a ponta: sem margem na esquerda, no topo e na base (decisao do dono, 2026-11-13). */
+      padding: 0 24px 0 0;
     }
     .lateral {
       position: sticky;
-      top: 22px;
+      top: 0;
       align-self: start;
       display: flex;
       flex-direction: column;
-      height: calc(100dvh - 44px);
+      height: 100vh;
+      height: 100dvh;
       padding: 22px;
+      overflow-y: auto;
       color: var(--text-inverse);
       background: var(--bg-sidebar);
-      border-radius: var(--radius-panel);
+      border-radius: 0 var(--radius-panel) var(--radius-panel) 0;
     }
     .lateral :focus-visible {
-      outline-color: var(--pink-300);
+      outline-color: var(--accent);
     }
     .lateral-alternar {
       display: none;
@@ -250,6 +255,7 @@ import { NavItemComponent } from '../ui/nav-item.component';
       min-width: 0;
     }
     .quem-nome {
+      font-size: var(--fs-legenda);
       font-weight: var(--fw-medium);
       overflow-wrap: anywhere;
     }
@@ -288,7 +294,7 @@ import { NavItemComponent } from '../ui/nav-item.component';
       font-size: var(--fs-day);
       font-weight: var(--fw-medium);
       color: var(--ink-900);
-      background: var(--pink-300);
+      background: var(--accent);
       border: 0;
       border-radius: var(--radius-pill);
       cursor: pointer;
@@ -307,7 +313,8 @@ import { NavItemComponent } from '../ui/nav-item.component';
     }
     .shell-conteudo {
       min-width: 0;
-      padding-top: var(--space-3);
+      max-width: 96rem;
+      padding: 30px 0 22px;
     }
     @media (max-width: 831.98px) {
       :host {
@@ -320,6 +327,7 @@ import { NavItemComponent } from '../ui/nav-item.component';
         z-index: 1;
         height: auto;
         max-height: calc(100dvh - 24px);
+        border-radius: var(--radius-panel);
         padding: var(--space-5) var(--space-5) var(--space-5) var(--space-7);
         overflow-y: auto;
       }
@@ -349,7 +357,7 @@ import { NavItemComponent } from '../ui/nav-item.component';
         margin-top: var(--space-6);
       }
       .shell-conteudo {
-        padding-top: 0;
+        padding: 0;
       }
     }
   `,

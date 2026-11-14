@@ -9,7 +9,7 @@ const MINUTO = 60_000;
 const PREFIXO_IPV6 = 64;
 
 // Armazenamento EM MEMORIA (padrao do throttler): vale para 1 instancia do backend.
-// Com mais de uma instancia, trocar por storage Redis. IP real atras de proxy: NOTTA_TRUST_PROXY.
+// Com mais de uma instancia, trocar por storage Redis. IP real atras de proxy: PRAXIS_TRUST_PROXY.
 // Os throttlers sao ligados por rota (LimiteLogin / LimiteCadastroClinica / LimiteEquipe /
 // LimiteTrocarSenha), nao globais.
 // Excecao: `api`, contado pelo JwtAuthGuard GLOBAL em toda rota autenticada, antes do banco
@@ -50,6 +50,25 @@ export const THROTTLERS = [
   // Renovacao da sessao (item 46): publica (cookie de refresh), por IP (/64 no IPv6). Uso normal =
   // 1 por 15 min por aba; 30/min cobre varias abas e barra tentativa em massa de refresh.
   { name: 'renovar', ttl: MINUTO, limit: 30 },
+  // Exportacao do paciente (item 26): arquivo com o prontuario inteiro em claro. Por psicologo do
+  // token (nao IP). 10 por hora: sobra para quem exporta um paciente por vez; barra varredura.
+  // Conta tambem 400, 404 e 413 (o guard roda antes do pipe e do servico): so trava o proprio usuario.
+  {
+    name: 'exportar',
+    ttl: 60 * MINUTO,
+    limit: 10,
+    getTracker: (req: Record<string, any>) =>
+      (req.user as { psicologoId: string }).psicologoId,
+  },
+  // Transferencia de pacientes (item 67): por psicologo do token. 60 por hora cobre um pedido grande
+  // (lotes de 50) e barra varredura. Conta tambem 4xx (o guard roda antes do pipe e do servico).
+  {
+    name: 'transferir',
+    ttl: 60 * MINUTO,
+    limit: 60,
+    getTracker: (req: Record<string, any>) =>
+      (req.user as { psicologoId: string }).psicologoId,
+  },
   // Uso normal da API por psicologo (somado entre TODAS as rotas autenticadas).
   { name: 'api', ttl: MINUTO, limit: 300 },
 ];

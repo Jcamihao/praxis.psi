@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { CONFIRMACAO_EXCLUSAO, Paciente, PacientesService } from './pacientes.service';
+import { Paciente, PacientesService } from './pacientes.service';
 
 const P: Paciente = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -49,6 +49,16 @@ describe('PacientesService', () => {
     r.flush(P);
   });
 
+  it('excluir: DELETE /api/pacientes/:id sem corpo, devolve a data da exclusao', () => {
+    let got: { excluidoEm: string } | undefined;
+    servico.excluir(P.id).subscribe((r) => (got = r));
+    const r = ctrl.expectOne(`/api/pacientes/${P.id}`);
+    expect(r.request.method).toBe('DELETE');
+    expect(r.request.body).toBeNull();
+    r.flush({ excluidoEm: '2026-11-11T12:00:00.000Z' });
+    expect(got).toEqual({ excluidoEm: '2026-11-11T12:00:00.000Z' });
+  });
+
   it('atualizar: PATCH /api/pacientes/:id mandando null para limpar', () => {
     servico
       .atualizar(P.id, { nome: 'Maria', nascimento: null, telefone: null, email: null })
@@ -64,22 +74,13 @@ describe('PacientesService', () => {
     r.flush(P);
   });
 
-  it('exportar: GET /api/pacientes/:id/exportar como blob, com cabecalhos', () => {
+  it('exportar: GET /api/pacientes/:id/exportar com resposta blob (arquivo, nao JSON)', () => {
     let status = 0;
-    servico.exportar(P.id).subscribe((resp) => (status = resp.status));
+    servico.exportar(P.id).subscribe((r) => (status = r.status));
     const r = ctrl.expectOne(`/api/pacientes/${P.id}/exportar`);
     expect(r.request.method).toBe('GET');
     expect(r.request.responseType).toBe('blob');
-    r.flush(new Blob(['{}']), { status: 200, statusText: 'OK' });
+    r.flush(new Blob(['{}'], { type: 'application/json' }));
     expect(status).toBe(200);
-  });
-
-  it('excluir: POST /api/pacientes/:id/excluir com confirmacao EXCLUIR', () => {
-    servico.excluir(P.id).subscribe();
-    const r = ctrl.expectOne(`/api/pacientes/${P.id}/excluir`);
-    expect(r.request.method).toBe('POST');
-    expect(r.request.body).toEqual({ confirmacao: 'EXCLUIR' });
-    expect(CONFIRMACAO_EXCLUSAO).toBe('EXCLUIR');
-    r.flush({ ok: true, excluidoEm: '2026-11-07T12:00:00.000Z' });
   });
 });

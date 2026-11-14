@@ -4,11 +4,11 @@ import { PrismaService } from '../src/prisma/prisma.service';
 import { TenantPrismaService } from '../src/prisma/tenant-prisma.service';
 import { apagarClinicas } from './acesso-owner';
 
-// RLS e privilegios de "Paciente" (item 9) no Postgres real, como notta_app.
+// RLS e privilegios de "Paciente" (item 9) no Postgres real, como praxis_app.
 // Padrao psicologo_proprio de docs/ACESSO.md: colega (inclusive ADMIN) e outra clinica veem ZERO.
 if (!process.env.DATABASE_URL_OWNER) {
   throw new Error(
-    'DATABASE_URL_OWNER ausente: teste de acesso exige o papel notta_owner (ver backend/README.md)',
+    'DATABASE_URL_OWNER ausente: teste de acesso exige o papel praxis_owner (ver backend/README.md)',
   );
 }
 
@@ -98,10 +98,13 @@ describe('Paciente: estrutura no banco', () => {
     const p = await owner.$queryRaw<{ policyname: string }[]>`
       SELECT policyname FROM pg_policies WHERE tablename = 'Paciente'`;
     // 20261110120000: + policy do dono para a anonimizacao (item 26).
+    // 20261114120000: + policies do dono para a transferencia (item 67), so com a flag app.transferindo.
     expect(p.map((x) => x.policyname).sort()).toEqual([
       'paciente_anonimizar_update',
       'paciente_recifrar_select',
       'paciente_recifrar_update',
+      'paciente_transferir_select',
+      'paciente_transferir_update',
       'psicologo_proprio',
     ]);
     const c = await owner.$queryRaw<{ conname: string }[]>`

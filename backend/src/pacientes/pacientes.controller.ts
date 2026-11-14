@@ -1,8 +1,8 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
-  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -11,11 +11,8 @@ import {
 } from '@nestjs/common';
 import type { Response } from 'express';
 import { UsuarioAtual, type UsuarioAutenticado } from '../auth/jwt-auth.guard';
-import {
-  CriarPacienteDto,
-  EditarPacienteDto,
-  ExcluirPacienteDto,
-} from './pacientes.dto';
+import { LimiteExportar } from '../limite-tentativas/limite-tentativas.guard';
+import { CriarPacienteDto, EditarPacienteDto } from './pacientes.dto';
 import { PacientesService } from './pacientes.service';
 
 // Qualquer usuario autenticado (ADMIN tambem atende). Sem @PermiteSenhaProvisoria: dado clinico.
@@ -54,31 +51,31 @@ export class PacientesController {
     return this.pacientes.atualizar(user, id, dto);
   }
 
-  // LGPD (item 26): arquivo JSON com dados clinicos em texto legivel. Nao fica em cache.
+  // Exclusao por anonimizacao (LGPD, item 26). 200 com { excluidoEm }. Sem
+  // @PermiteSenhaProvisoria: dado clinico. ADMIN nao exclui paciente de colega (404 identico).
+  @Delete(':id')
+  excluir(
+    @UsuarioAtual() user: UsuarioAutenticado,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.pacientes.excluir(user, id);
+  }
+
+  // Exportacao (LGPD, item 26, portabilidade): JSON com o paciente em claro, anexo. Cabecalhos so
+  // depois do sucesso (um erro nao leva `attachment` nem `no-store` junto). Nome do arquivo = uuid.
+  @LimiteExportar()
   @Get(':id/exportar')
   async exportar(
     @UsuarioAtual() user: UsuarioAutenticado,
     @Param('id', ParseUUIDPipe) id: string,
     @Res({ passthrough: true }) res: Response,
   ) {
-    const corpo = await this.pacientes.exportar(user, id);
-    const data = corpo.geradoEm.slice(0, 10).replace(/-/g, '');
+    const dados = await this.pacientes.exportar(user, id);
     res.set({
       'Content-Type': 'application/json; charset=utf-8',
-      'Content-Disposition': `attachment; filename="paciente-${id}-${data}.json"`,
+      'Content-Disposition': `attachment; filename="paciente-${id}.json"`,
       'Cache-Control': 'no-store',
     });
-    return corpo;
-  }
-
-  // Irreversivel: so com `confirmacao` = EXCLUIR. Responde 200 (nao 201).
-  @Post(':id/excluir')
-  @HttpCode(200)
-  excluir(
-    @UsuarioAtual() user: UsuarioAutenticado,
-    @Param('id', ParseUUIDPipe) id: string,
-    @Body() dto: ExcluirPacienteDto,
-  ) {
-    return this.pacientes.excluir(user, id, dto);
+    return dados;
   }
 }

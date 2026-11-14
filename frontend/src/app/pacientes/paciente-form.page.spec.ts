@@ -4,8 +4,10 @@ import {
   provideHttpClientTesting,
   TestRequest,
 } from '@angular/common/http/testing';
+import type { Provider } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import { BAIXAR_ARQUIVO } from '../core/download';
 import { hojeLocal } from '../core/formulario';
 import { PacienteFormPage } from './paciente-form.page';
 import { Paciente } from './pacientes.service';
@@ -47,7 +49,7 @@ describe('PacienteFormPage', () => {
   let ctrl: HttpTestingController;
   let navegar: jasmine.Spy;
 
-  const montar = async (id: string | null, aviso?: string) => {
+  const montar = async (id: string | null, aviso?: string, extra: Provider[] = []) => {
     TestBed.configureTestingModule({
       imports: [PacienteFormPage],
       providers: [
@@ -58,6 +60,7 @@ describe('PacienteFormPage', () => {
           provide: ActivatedRoute,
           useValue: { snapshot: { paramMap: { get: () => id } } },
         },
+        ...extra,
       ],
     });
     ctrl = TestBed.inject(HttpTestingController);
@@ -91,6 +94,17 @@ describe('PacienteFormPage', () => {
   const falhar = async (req: TestRequest, status: number) => {
     req.flush({ statusCode: status, message: ['x'] }, { status, statusText: 'Erro' });
     await fixture.whenStable();
+  };
+  // Nome, nascimento, telefone ou e-mail vazados em console, storage, history ou URL.
+  const vazouNome = (nome: string): boolean => {
+    const textos: string[] = [JSON.stringify(history.state), location.href];
+    for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) {
+      for (const c of (console[m] as jasmine.Spy).calls.allArgs()) textos.push(JSON.stringify(c));
+    }
+    for (const st of [localStorage, sessionStorage]) {
+      for (let i = 0; i < st.length; i++) textos.push(st.getItem(st.key(i)!) ?? '');
+    }
+    return textos.some((t) => t.includes(nome));
   };
 
   describe('novo', () => {
@@ -222,9 +236,7 @@ describe('PacienteFormPage', () => {
       digitar('nome', 'Maria');
       await enviar();
       await falhar(ctrl.expectOne('/api/pacientes'), 503);
-      expect(alerta()).toBe(
-        'Não foi possível concluir agora. Confira sua conexão e tente de novo.',
-      );
+      expect(alerta()).toBe('Estamos com muita demanda agora. Tente de novo em instantes.');
       await enviar();
       await falhar(ctrl.expectOne('/api/pacientes'), 401);
       expect(alerta()).not.toBe('');
@@ -267,6 +279,70 @@ describe('PacienteFormPage', () => {
       ctrl.expectOne('/api/pacientes').flush(P);
       expect(localStorage.length).toBe(0);
       expect(sessionStorage.length).toBe(0);
+    });
+  });
+
+  describe('cartao Linha do tempo na ficha', () => {
+    const LINK = `/pacientes/${ID}/linha-do-tempo`;
+    const cartao = () => el().querySelector('section.paciente-linha') as HTMLElement | null;
+    const primeiraDaSegunda = () =>
+      el().querySelector('.paciente-grade > .paciente-col:nth-child(2)')?.firstElementChild;
+    // Paciente, consentimento e as listas, na ordem da ficha (o cartao nao depende de nada disso).
+    const carregarTudo = async () => {
+      ctrl.expectOne(`/api/pacientes/${ID}`).flush(P);
+      await fixture.whenStable();
+      ctrl.expectOne(`/api/pacientes/${ID}/consentimento`).flush({
+        estado: 'NENHUM',
+        desde: null,
+        historico: [],
+      });
+      await fixture.whenStable();
+      await listas(ctrl, () => fixture.whenStable(), ID);
+    };
+
+    it('em /pacientes/novo nao existe, nem o link', () => {
+      montar(null);
+      expect(cartao()).toBeNull();
+      expect(el().querySelector(`a[href="${LINK}"]`)).toBeNull();
+    });
+
+    it('no detalhe: cartao com titulo, frase e link "Abrir linha do tempo" para o id do paciente', async () => {
+      montar(ID);
+      ctrl.expectOne(`/api/pacientes/${ID}`).flush(P);
+      await fixture.whenStable();
+      // Existe antes do consentimento carregar: nao depende dele.
+      expect(cartao()).not.toBeNull();
+      ctrl.expectOne(`/api/pacientes/${ID}/consentimento`).flush({
+        estado: 'NENHUM',
+        desde: null,
+        historico: [],
+      });
+      await fixture.whenStable();
+      await listas(ctrl, () => fixture.whenStable(), ID);
+
+      expect(cartao()!.getAttribute('aria-labelledby')).toBe('pc-linha-titulo');
+      expect(cartao()!.querySelector('h2')!.textContent).toBe('Linha do tempo');
+      expect(cartao()!.textContent).toContain(
+        'Veja em ordem cronológica o cadastro, o consentimento, os termos enviados e os documentos.',
+      );
+      const link = cartao()!.querySelector('a') as HTMLAnchorElement;
+      expect(link.textContent!.trim()).toBe('Abrir linha do tempo');
+      expect(link.getAttribute('href')).toBe(LINK);
+    });
+
+    it('e o primeiro item da segunda coluna (a do prontuario)', async () => {
+      montar(ID);
+      await carregarTudo();
+      expect(primeiraDaSegunda()).toBe(cartao());
+    });
+  });
+
+  describe('exclusao so no detalhe', () => {
+    beforeEach(() => montar(null));
+
+    it('em /pacientes/novo nao ha botao nem secao Excluir paciente', () => {
+      expect(el().querySelector('[data-teste="excluir-abrir"]')).toBeNull();
+      expect(el().textContent).not.toContain('Excluir paciente');
     });
   });
 
@@ -402,6 +478,201 @@ describe('PacienteFormPage', () => {
       expect(el().querySelector('[data-teste="confirmacao"]')).toBeNull();
     });
 
+    describe('excluir paciente', () => {
+      const urlExcluir = `/api/pacientes/${ID}`;
+      const abrir = () => el().querySelector('[data-teste="excluir-abrir"]') as HTMLButtonElement;
+      const confirmacao = () => el().querySelector('[data-teste="confirmacao-excluir"]');
+      const nomeInput = () => el().querySelector('#pc-excluir-nome') as HTMLInputElement;
+      const botaoExcluir = () =>
+        el().querySelector('[data-teste="excluir-confirmar"]') as HTMLButtonElement | null;
+      const botaoCancelar = () =>
+        el().querySelector('[data-teste="excluir-cancelar"]') as HTMLButtonElement | null;
+      const erroExcluir = () =>
+        el().querySelector('[data-teste="erro-excluir"]')?.textContent?.trim() ?? '';
+      const digitarNome = (valor: string) => {
+        const i = nomeInput();
+        i.value = valor;
+        i.dispatchEvent(new Event('input'));
+        fixture.detectChanges();
+      };
+      const abrirConfirmacao = async () => {
+        abrir().click();
+        await fixture.whenStable();
+      };
+      const confirmar = async () => {
+        botaoExcluir()!.click();
+        await fixture.whenStable();
+      };
+      const escape = () => {
+        confirmacao()!.dispatchEvent(
+          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+        );
+        fixture.detectChanges();
+      };
+
+      beforeEach(() => {
+        for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) spyOn(console, m);
+      });
+
+      it('o botao abre a confirmacao sem chamar a API, com o que some e o que fica', async () => {
+        await carregar();
+        expect(confirmacao()).toBeNull();
+        await abrirConfirmacao();
+        const texto = confirmacao()?.textContent ?? '';
+        expect(texto).toContain('nome, data de nascimento, telefone e e-mail');
+        expect(texto).toContain('o texto de todos os documentos, inclusive os aprovados');
+        expect(texto).toContain('os convites de consentimento ainda pendentes');
+        expect(texto).toContain('sem identificar o paciente');
+        expect(texto).toContain('o histórico de ações no sistema');
+        expect(texto).toContain('Não dá para desfazer.');
+        expect(abrir().getAttribute('aria-expanded')).toBe('true');
+        ctrl.expectNone(urlExcluir);
+      });
+
+      it('foco vai para o campo do nome; Cancelar e Escape fecham e devolvem o foco ao botao', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        expect(document.activeElement).toBe(nomeInput());
+        botaoCancelar()!.click();
+        await fixture.whenStable();
+        expect(confirmacao()).toBeNull();
+        expect(document.activeElement).toBe(abrir());
+        await abrirConfirmacao();
+        escape();
+        await fixture.whenStable();
+        expect(confirmacao()).toBeNull();
+        expect(document.activeElement).toBe(abrir());
+        ctrl.expectNone(urlExcluir);
+      });
+
+      it('campo do nome: label, spellcheck="false" e autocomplete="off"', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        const label = el().querySelector('label[for="pc-excluir-nome"]');
+        expect(label?.textContent?.trim()).toBe('Nome do paciente');
+        expect(nomeInput().getAttribute('spellcheck')).toBe('false');
+        expect(nomeInput().getAttribute('autocomplete')).toBe('off');
+      });
+
+      it('Excluir definitivamente comeca desabilitado e so libera com o nome certo', async () => {
+        await carregar({ ...P, nome: 'José Antônio' });
+        await abrirConfirmacao();
+        expect(botaoExcluir()!.disabled).toBeTrue();
+        for (const errado of ['', 'José', 'José Antônio Silva', 'Antônio José']) {
+          digitarNome(errado);
+          expect(botaoExcluir()!.disabled).withContext(`"${errado}"`).toBeTrue();
+        }
+        for (const certo of [
+          'José Antônio',
+          'josé antônio',
+          'JOSÉ ANTÔNIO',
+          'Jose Antonio',
+          '  José Antônio  ',
+        ]) {
+          digitarNome(certo);
+          expect(botaoExcluir()!.disabled).withContext(`"${certo}"`).toBeFalse();
+        }
+      });
+
+      it('uma unica chamada DELETE mesmo com cliques repetidos; botao mostra "Excluindo…"', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        digitarNome(P.nome);
+        botaoExcluir()!.click();
+        botaoExcluir()!.click();
+        botaoExcluir()!.click();
+        await fixture.whenStable();
+        const r = ctrl.expectOne(urlExcluir);
+        expect(r.request.method).toBe('DELETE');
+        ctrl.expectNone(urlExcluir);
+        expect(botaoExcluir()!.textContent?.trim()).toBe('Excluindo…');
+        expect(botaoExcluir()!.disabled).toBeTrue();
+        expect(botaoCancelar()!.disabled).toBeTrue();
+        // Durante a chamada, Escape nao fecha a confirmacao.
+        escape();
+        expect(confirmacao()).not.toBeNull();
+        r.flush({ excluidoEm: '2026-11-11T12:00:00.000Z' });
+        await fixture.whenStable();
+      });
+
+      it('200: navega para /pacientes com o aviso "excluido" e nenhum dado de paciente', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        digitarNome(P.nome);
+        await confirmar();
+        ctrl.expectOne(urlExcluir).flush({ excluidoEm: '2026-11-11T12:00:00.000Z' });
+        await fixture.whenStable();
+        expect(navegar).toHaveBeenCalledOnceWith('/pacientes', {
+          state: { aviso: 'excluido' },
+        });
+        expect(vazouNome(P.nome)).toBeFalse();
+        expect(vazouNome('maria@exemplo.com')).toBeFalse();
+      });
+
+      it('404: volta para /pacientes com o aviso de nao encontrado, sem mostrar o corpo', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        digitarNome(P.nome);
+        await confirmar();
+        ctrl
+          .expectOne(urlExcluir)
+          .flush({ message: 'nao encontrado' }, { status: 404, statusText: 'Not Found' });
+        await fixture.whenStable();
+        expect(navegar).toHaveBeenCalledOnceWith('/pacientes', {
+          state: { aviso: 'nao-encontrado-exclusao' },
+        });
+      });
+
+      it('409: "Algo mudou enquanto excluíamos. Tente de novo." com a confirmacao aberta e sem corpo vazado', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        digitarNome(P.nome);
+        await confirmar();
+        ctrl
+          .expectOne(urlExcluir)
+          .flush({ message: 'DOCUMENTO-CRIADO-XYZ' }, { status: 409, statusText: 'Conflict' });
+        await fixture.whenStable();
+        expect(navegar).not.toHaveBeenCalled();
+        expect(confirmacao()).not.toBeNull();
+        expect(erroExcluir()).toBe('Algo mudou enquanto excluíamos. Tente de novo.');
+        expect(el().textContent).not.toContain('XYZ');
+        expect(botaoExcluir()!.disabled).toBeFalse();
+        expect(document.activeElement).toBe(nomeInput());
+        expect(nomeInput().getAttribute('aria-describedby')).toContain('pc-excluir-erro');
+      });
+
+      it('erro generico (500 e rede): mensagem generica, sem corpo do erro, confirmacao aberta', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        digitarNome(P.nome);
+        await confirmar();
+        ctrl
+          .expectOne(urlExcluir)
+          .flush({ message: 'SEGREDO-INTERNO-500' }, { status: 500, statusText: 'Erro' });
+        await fixture.whenStable();
+        expect(erroExcluir()).toBe('Não foi possível excluir agora. Tente de novo.');
+        expect(el().textContent).not.toContain('SEGREDO-INTERNO');
+        expect(confirmacao()).not.toBeNull();
+        expect(navegar).not.toHaveBeenCalled();
+
+        await confirmar();
+        ctrl.expectOne(urlExcluir).error(new ProgressEvent('error'));
+        await fixture.whenStable();
+        expect(erroExcluir()).toBe('Não foi possível excluir agora. Tente de novo.');
+        expect(navegar).not.toHaveBeenCalled();
+      });
+
+      it('sigilo: nome nunca vai para console, storage, history.state ou URL', async () => {
+        await carregar();
+        await abrirConfirmacao();
+        digitarNome(P.nome);
+        await confirmar();
+        ctrl.expectOne(urlExcluir).flush({ message: 'x' }, { status: 409, statusText: 'Conflict' });
+        await fixture.whenStable();
+        expect(vazouNome(P.nome)).toBeFalse();
+      });
+    });
+
     describe('secao Documentos', () => {
       const secao = () => el().querySelector('app-documentos-secao');
       const novoDoc = () =>
@@ -472,6 +743,244 @@ describe('PacienteFormPage', () => {
         await carregar(P, 'CONCEDIDO');
         expect(novoDoc().tagName).toBe('A');
       });
+    });
+  });
+
+  describe('baixar dados do paciente (exportacao LGPD)', () => {
+    const URL_EXPORTAR = `/api/pacientes/${ID}/exportar`;
+    const TEXTO_CONFIRMA = 'O arquivo contém dado clínico em claro. Continuar?';
+    let baixar: jasmine.Spy;
+
+    beforeEach(() => {
+      for (const m of ['log', 'info', 'warn', 'error', 'debug'] as const) spyOn(console, m);
+      baixar = jasmine.createSpy('baixar');
+    });
+
+    // Abre a ficha (ver/editar) ate a tela estar pronta: paciente, consentimento e listas.
+    const abrirDetalhe = async (extra: Provider[] = []) => {
+      await montar(ID, undefined, extra);
+      ctrl.expectOne(`/api/pacientes/${ID}`).flush(P);
+      await fixture.whenStable();
+      ctrl
+        .expectOne(`/api/pacientes/${ID}/consentimento`)
+        .flush({ estado: 'NENHUM', desde: null, historico: [] });
+      await fixture.whenStable();
+      await listas(ctrl, () => fixture.whenStable(), ID);
+    };
+    const secao = () => el().querySelector('section[aria-labelledby="pc-exportar-titulo"]');
+    const abrir = () => el().querySelector('[data-teste="exportar-abrir"]') as HTMLButtonElement;
+    const confirmacao = () => el().querySelector('[data-teste="confirmacao-exportar"]');
+    const botaoConfirmar = () =>
+      el().querySelector('[data-teste="exportar-confirmar"]') as HTMLButtonElement | null;
+    const botaoCancelar = () =>
+      el().querySelector('[data-teste="exportar-cancelar"]') as HTMLButtonElement | null;
+    const erroExportar = () =>
+      el().querySelector('[data-teste="erro-exportar"]')?.textContent?.trim() ?? '';
+    const sucesso = () =>
+      el().querySelector('[data-teste="sucesso-exportar"]')?.textContent?.trim() ?? '';
+    const clicar = async (b: HTMLButtonElement | null) => {
+      b!.click();
+      await fixture.whenStable();
+    };
+    const pedirArquivo = async () => {
+      await clicar(abrir());
+      await clicar(botaoConfirmar());
+    };
+    const corpoBlob = (texto: string, tipo = 'application/json') =>
+      new Blob([texto], { type: tipo });
+
+    it('em /pacientes/novo nao ha secao nem botao de baixar', async () => {
+      await montar(null);
+      expect(abrir()).toBeNull();
+      expect(el().textContent).not.toContain('Baixar dados do paciente');
+    });
+
+    it('fica antes de "Excluir paciente" e explica o conteudo e que o arquivo nao e cifrado', async () => {
+      await abrirDetalhe();
+      const excluir = el().querySelector('[data-teste="excluir-abrir"]')!;
+      expect(secao()).not.toBeNull();
+      expect(
+        secao()!.compareDocumentPosition(excluir) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+      expect(secao()!.textContent).toContain('Baixar dados do paciente');
+      expect(secao()!.textContent).toContain('documentos');
+      expect(secao()!.textContent).toContain('não é cifrado');
+      expect(secao()!.textContent).toContain(
+        'Não entram as gerações de IA nem o registro de acessos',
+      );
+      expect(abrir().textContent?.trim()).toBe('Baixar dados (JSON)');
+    });
+
+    it('o botao abre a confirmacao sem chamar a API, com foco em "Baixar arquivo"', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      expect(confirmacao()).toBeNull();
+      expect(abrir().getAttribute('aria-expanded')).toBe('false');
+      await clicar(abrir());
+      ctrl.expectNone(URL_EXPORTAR);
+      expect(confirmacao()!.textContent).toContain(TEXTO_CONFIRMA);
+      expect(abrir().getAttribute('aria-expanded')).toBe('true');
+      expect(botaoConfirmar()!.textContent?.trim()).toBe('Baixar arquivo');
+      expect(document.activeElement).toBe(botaoConfirmar());
+    });
+
+    it('Cancelar e Escape fecham a confirmacao sem chamar a API e devolvem o foco ao botao', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await clicar(abrir());
+      await clicar(botaoCancelar());
+      expect(confirmacao()).toBeNull();
+      expect(document.activeElement).toBe(abrir());
+
+      await clicar(abrir());
+      confirmacao()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(confirmacao()).toBeNull();
+      expect(document.activeElement).toBe(abrir());
+      ctrl.expectNone(URL_EXPORTAR);
+      expect(baixar).not.toHaveBeenCalled();
+    });
+
+    it('uma unica chamada mesmo com cliques repetidos; o botao mostra "Preparando arquivo…"', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await pedirArquivo();
+      botaoConfirmar()!.click();
+      botaoConfirmar()!.click();
+      fixture.detectChanges();
+      expect(botaoConfirmar()!.textContent?.trim()).toBe('Preparando arquivo…');
+      expect(botaoConfirmar()!.disabled).toBeTrue();
+      const r = ctrl.expectOne(URL_EXPORTAR);
+      expect(r.request.method).toBe('GET');
+      r.flush(corpoBlob('{}'));
+      await fixture.whenStable();
+    });
+
+    it('a trava vale na logica, nao so no botao: duas chamadas diretas geram um unico GET e Escape nao fecha', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await clicar(abrir());
+      fixture.componentInstance.exportarPaciente();
+      fixture.componentInstance.exportarPaciente();
+      confirmacao()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(confirmacao()).not.toBeNull();
+      ctrl.expectOne(URL_EXPORTAR).flush(corpoBlob('{}'));
+      await fixture.whenStable();
+      expect(baixar).toHaveBeenCalledTimes(1);
+    });
+
+    it('200: o arquivo nao fica guardado em nenhum campo ou signal do componente', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await pedirArquivo();
+      const arquivo = corpoBlob('{"segredo":1}');
+      ctrl.expectOne(URL_EXPORTAR).flush(arquivo);
+      await fixture.whenStable();
+      const comp = fixture.componentInstance as unknown as Record<string, unknown>;
+      for (const v of Object.values(comp)) {
+        const valor = typeof v === 'function' && 'set' in v ? (v as unknown as () => unknown)() : v;
+        expect(valor).not.toBe(arquivo);
+      }
+    });
+
+    it('200: baixa com o nome paciente-<id da rota>.json, mostra o aviso de guarda e fecha a confirmacao', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await pedirArquivo();
+      const arquivo = corpoBlob('{"paciente":{}}');
+      ctrl.expectOne(URL_EXPORTAR).flush(arquivo);
+      await fixture.whenStable();
+      expect(baixar).toHaveBeenCalledOnceWith(arquivo, `paciente-${ID}.json`);
+      expect(sucesso()).toBe('Arquivo baixado. Guarde em local seguro.');
+      expect(el().querySelector('[data-teste="sucesso-exportar"]')!.getAttribute('role')).toBe(
+        'status',
+      );
+      expect(confirmacao()).toBeNull();
+      expect(document.activeElement).toBe(abrir());
+      expect(vazouNome(P.nome)).toBeFalse();
+    });
+
+    it('200: a URL do blob e criada e revogada, e o <a download> sai do DOM', async () => {
+      spyOn(URL, 'createObjectURL').and.returnValue('blob:teste-export');
+      spyOn(URL, 'revokeObjectURL');
+      const cliques: HTMLAnchorElement[] = [];
+      spyOn(HTMLAnchorElement.prototype, 'click').and.callFake(function (this: HTMLAnchorElement) {
+        cliques.push(this);
+      });
+      await abrirDetalhe();
+      await pedirArquivo();
+      ctrl.expectOne(URL_EXPORTAR).flush(corpoBlob('{}'));
+      await fixture.whenStable();
+      expect(cliques.length).toBe(1);
+      expect(cliques[0].download).toBe(`paciente-${ID}.json`);
+      expect(URL.revokeObjectURL).toHaveBeenCalledOnceWith('blob:teste-export');
+      expect(document.querySelector('a[download]')).toBeNull();
+    });
+
+    it('404: volta para /pacientes com o aviso de nao encontrado, sem ler o corpo', async () => {
+      const text = spyOn(Blob.prototype, 'text');
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await pedirArquivo();
+      ctrl
+        .expectOne(URL_EXPORTAR)
+        .flush(corpoBlob('SEGREDO-EXPORT-404'), { status: 404, statusText: 'Not Found' });
+      await fixture.whenStable();
+      expect(navegar).toHaveBeenCalledOnceWith('/pacientes', {
+        state: { aviso: 'nao-encontrado-exclusao' },
+      });
+      expect(text).not.toHaveBeenCalled();
+      expect(baixar).not.toHaveBeenCalled();
+      expect(el().textContent).not.toContain('SEGREDO-EXPORT');
+    });
+
+    const casosErro: [string, number, string][] = [
+      [
+        '413: historico grande demais',
+        413,
+        'Este paciente tem histórico grande demais para baixar de uma vez.',
+      ],
+      [
+        '429: limite por hora',
+        429,
+        'Você atingiu o limite de downloads por hora. Tente de novo mais tarde.',
+      ],
+      ['500: erro generico', 500, 'Não foi possível baixar agora. Tente de novo.'],
+    ];
+    for (const [nome, status, texto] of casosErro) {
+      it(`${nome}: mostra a mensagem certa em alerta com foco, sem ler o corpo, confirmacao aberta`, async () => {
+        const text = spyOn(Blob.prototype, 'text');
+        await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+        await pedirArquivo();
+        ctrl
+          .expectOne(URL_EXPORTAR)
+          .flush(corpoBlob('SEGREDO-EXPORT-' + status), { status, statusText: 'Erro' });
+        await fixture.whenStable();
+        expect(erroExportar()).toBe(texto);
+        expect(el().querySelector('[data-teste="erro-exportar"]')!.getAttribute('role')).toBe(
+          'alert',
+        );
+        expect(document.activeElement).toBe(el().querySelector('[data-teste="erro-exportar"]'));
+        expect(confirmacao()).not.toBeNull();
+        expect(botaoConfirmar()!.disabled).toBeFalse();
+        expect(text).not.toHaveBeenCalled();
+        expect(el().textContent).not.toContain('SEGREDO-EXPORT');
+        expect(baixar).not.toHaveBeenCalled();
+        expect(navegar).not.toHaveBeenCalled();
+      });
+    }
+
+    it('erro de rede: mensagem generica, sem corpo', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await pedirArquivo();
+      ctrl.expectOne(URL_EXPORTAR).error(new ProgressEvent('error'));
+      await fixture.whenStable();
+      expect(erroExportar()).toBe('Não foi possível baixar agora. Tente de novo.');
+      expect(baixar).not.toHaveBeenCalled();
+    });
+
+    it('sigilo: nome e contato nunca vao para console, storage, history.state ou URL', async () => {
+      await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
+      await pedirArquivo();
+      ctrl.expectOne(URL_EXPORTAR).flush(corpoBlob('{}'));
+      await fixture.whenStable();
+      expect(vazouNome(P.nome)).toBeFalse();
+      expect(vazouNome(P.email!)).toBeFalse();
+      expect(vazouNome(P.telefone!)).toBeFalse();
     });
   });
 

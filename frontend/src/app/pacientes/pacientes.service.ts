@@ -1,10 +1,6 @@
-import { HttpClient, HttpResponse } from '@angular/common/http';
-import { Observable } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EstadoConsentimento } from './consentimento.service';
-
-// Confirmacao digitada pelo psicologo antes da exclusao LGPD (item 26). Exata, em maiusculas.
-export const CONFIRMACAO_EXCLUSAO = 'EXCLUIR';
 
 // Corpo das respostas de /pacientes (contrato.md, item 9).
 export interface Paciente {
@@ -53,18 +49,18 @@ export class PacientesService {
     return this.http.patch<Paciente>(`/api/pacientes/${id}`, corpo);
   }
 
-  // Arquivo JSON do paciente (item 26). So em memoria: quem chama monta o download.
-  exportar(id: string): Observable<HttpResponse<Blob>> {
+  // Exportacao LGPD: arquivo JSON em claro. Pede blob para nao tratar o corpo como JSON; um erro
+  // tambem chega como blob, por isso quem chama so le o status (nunca o corpo).
+  exportar(id: string) {
     return this.http.get(`/api/pacientes/${id}/exportar`, {
-      observe: 'response',
       responseType: 'blob',
+      observe: 'response',
     });
   }
 
-  // Exclusao por anonimizacao, irreversivel. O servidor so aceita a confirmacao exata.
+  // Exclusao por anonimizacao (LGPD), irreversivel. 200 traz so a data; 404 vale para inexistente,
+  // alheio e ja excluido (mesmo corpo).
   excluir(id: string) {
-    return this.http.post<{ ok: true; excluidoEm: string }>(`/api/pacientes/${id}/excluir`, {
-      confirmacao: CONFIRMACAO_EXCLUSAO,
-    });
+    return this.http.delete<{ excluidoEm: string }>(`/api/pacientes/${id}`);
   }
 }

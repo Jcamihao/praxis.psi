@@ -1,4 +1,4 @@
-# Notta.psi — Lista de features (fonte única da ordem de construção)
+# praxis.psi — Lista de features (fonte única da ordem de construção)
 
 Aprovada pelo dono em 2026-10-30. Recomeço do zero. Fase 1 (itens 1-8), item 41 e Fase 1.5 (59-64, 57) feitos e verificados em 2026-10-30/31 e 11-01 (back 141 unit + 134 e2e, front 118, integração real no navegador 19/19; Postgres 16 do Docker na Fase 1, embutido 18 na 1.5 porque o Docker ficou desligado). Visual: design system em docs/DESIGN-SYSTEM.md aplicado.
 Spec e plano antigos em `docs/superpowers/` são só referência (decisões e riscos), não a ordem.
@@ -38,11 +38,13 @@ Status: `[ ]` a fazer · `[~]` em andamento · `[x]` feito e verificado.
 - [x] 23. [F] Página de transparência de segurança
 - [ ] 24. [M] Recuperar senha e confirmar e-mail (DECISÃO DO DONO 2026-11-05: provedor de e-mail = Resend; só começar depois que o dono comprar o domínio, porque o Resend exige domínio verificado; em desenvolvimento o e-mail é só gravado em log local. Destrava os itens 47, 48 e 65)
 - [x] 25. [B] Backup e rotação da chave mestra
-- [ ] 26. [M] Exportar e excluir dados (LGPD)
+- [x] 26. [M] Exportar e excluir dados (LGPD) (feito e verificado em 2026-11-11: exclusão por anonimização irreversível e exportação em JSON não cifrado, só pelo psicólogo dono do paciente; limites e evidências em `docs/SEGURANCA-AFIRMACOES.md`, id `direitos-dados`. Fica para o item 52: descarte de backups antigos, que ainda guardam o dado anterior à exclusão)
+
+- [x] 79. [F] Tela de Início (feita e verificada em 2026-11-11, fora da lista original: saudação, resumo com total e pacientes sem consentimento concedido, atalhos, últimos 5 pacientes CADASTRADOS e passo a passo no estado vazio; uma só chamada a `GET /pacientes`; fora do escopo de propósito: rascunhos pendentes, agenda e indicadores, que dependem de rota nova ou das Fases 5 e 8)
 
 ## Fase 5 — Uso diário
-- [ ] 27. [M] Linha do tempo do paciente
-- [ ] 28. [M] Busca e filtros (só metadados; o texto é cifrado) (a psicóloga pediu busca por palavra-chave nos registros; com o texto cifrado isso exige decifrar no app só os documentos do próprio psicólogo; decisão do dono, ver item 28 nas decisões abertas)
+- [x] 27. [M] Linha do tempo do paciente (feito e verificado em 2026-11-13, só no front: página `/pacientes/:id/linha-do-tempo` com cadastro, consentimento, termos enviados por link e documentos em ordem cronológica, por mês, com filtro; nunca mostra texto clínico; cartão na ficha. Escopo decidido pelo agente por falta de detalhe no plano: se o dono quiser outros eventos, é ajuste de `linha-do-tempo.service.ts`)
+- [x] 28. [M] Busca e filtros (só metadados; o texto é cifrado) (FEITO e verificado em 2026-11-13, só no front, na lista de pacientes: busca por nome, e-mail e telefone sem acento e sem diferenciar caixa, filtro de consentimento, contagem, aviso quando a lista chega a 500 e paginação de 10, 20 ou 30 por página (pedido do dono, no navegador sobre a lista filtrada). A busca por palavra-chave DENTRO do texto dos documentos NÃO foi feita, por decisão: ficou só por metadados; se o dono quiser, é um item novo e exige decifrar no app só os documentos do próprio psicólogo.) (pedido original: (a psicóloga pediu busca por palavra-chave nos registros; com o texto cifrado isso exige decifrar no app só os documentos do próprio psicólogo; decisão do dono, ver item 28 nas decisões abertas))
 - [ ] 29. [M] Ajuste de linguagem técnica
 - [ ] 30. [M] Exportar em PDF ou Word
 
@@ -71,7 +73,7 @@ Numeração separada para não quebrar as referências da Fase 1 em andamento. A
 - [ ] 48. [B] Bloqueio de conta após falhas e aviso por e-mail de novo login — Fase 4
 - [x] 49. [F] Sessão em cookie httpOnly com proteção CSRF, CSP e nada de innerHTML — Fase 4
 - [ ] 50. [B] Cifrar identificadores do paciente em repouso (nome, CPF, telefone, e-mail, endereço; decisão do dono) — Fase 4, antes de dado real
-- [ ] 52. [B] Retenção e descarte: expirar rascunhos antigos, apagar nota bruta, limpar backup e WAL — Fase 4
+- [x] 52. [B] Retenção e descarte (feito e verificado em 2026-11-11, como comandos: `npm run descartar` apaga rascunho sem edição há 7 dias, nunca aprovado; `npm run podar-backups` apaga backup com mais de 30 dias e nunca o mais recente; a tela avisa o prazo do rascunho. DECISÃO DO DONO 2026-11-11: 7 dias desde a última edição, 30 dias de backup. NÃO RODAM SOZINHOS: o agendamento fica no item 56. Sem arquivamento de WAL no projeto: se ligarem, o WAL precisa do mesmo prazo)
 - [~] 54. [processo] Plano de incidente e notificação de vazamento (LGPD/ANPD) — antes de dado real
 - [ ] 53. [B] Monitoramento e alertas de segurança (falhas de login, picos, erros 5xx; logs sem dado clínico) — Fase 6
 - [ ] 56. [B] Hardening de infraestrutura: TLS no banco, banco em rede privada, firewall, backups cifrados com restauração testada — antes do deploy
@@ -90,7 +92,7 @@ Relatório completo em `.superpowers/sdd/fase-1/review-fase-1.md`. 0 críticos, 
 - [x] 63. [B] Padrão `psicologo_proprio`: FK filha inclui `psicologoId` (hoje um colega pendura linha no paciente do outro) e colega não grava `papel`/`senhaHash` de ninguém
 - [x] 64. [B] AAD no AES-GCM (antes de existir dado cifrado; depois exige recifrar tudo)
 - [ ] 65. [M] Convite por e-mail de uso único para o colega (fecha o I-1 da 2ª revisão: o ADMIN nunca tem a credencial; depende do item 24)
-- [ ] 66. [F] Antes de abrir para clínicas: ajustar o texto do painel de sigilo ao que o código já garante (cifra em uso, IA) e mensagem de 503 ("muita demanda, tente de novo") no login
+- [x] 66. [F] Antes de abrir para clínicas: ajustar o texto do painel de sigilo ao que o código já garante (cifra em uso, IA) e mensagem de 503 ("muita demanda, tente de novo") no login (feito e verificado em 2026-11-11: painel só afirma o que `seguranca.conteudo.ts` sustenta, inclui consentimento, filtro imperfeito, IA de terceiros e link para /seguranca; 503 mostra "muita demanda" com o Retry-After quando válido. Pendência pequena: as telas de IA mostram "IA desligada" para qualquer 503, inclusive o do banco ocupado)
 
 ## Fase 1.6 — Correções da 2ª revisão (feita e verificada em 2026-10-31)
 Commits ef7836a (app), 20c4860 e 8b3f537 (banco e testes). Back: 191 unit + 159 e2e verdes. Risco I-1 aceito e documentado em docs/ACESSO.md; o item 65 o fecha. A migration nova exige rodar `backend/prisma/bootstrap/endurecer-banco.sql` uma vez por banco como superuser (revoke de lo_create).
@@ -111,8 +113,8 @@ Já existe: registro rápido da nota pós-sessão, rascunho por IA com linguagem
 - [ ] 36. [M] Alerta de risco
 
 ### Gestão do consultório (psicólogo solo que faz tudo)
-- [ ] 71. [M] Agenda: marcar, confirmação automática e lembretes ao paciente (WhatsApp ou e-mail), controle de falta, cancelamento e reagendamento (o Hora H, outro app do dono, já tem agenda, lembretes e WhatsApp: avaliar reaproveitar). DECISÃO DO DONO (2026-11-04): integrar com Google Agenda (espelho de mão única, Notta -> Google; evento com título genérico, paciente fora do evento) e gerar o link do Google Meet no evento; o link é enviado ao paciente pelo próprio Notta.psi. Pontos a verificar: escopo OAuth e verificação do app no Google, tokens expiram em 7 dias enquanto o app está em modo de teste, e o vídeo passa a ficar sob o Google (contar no termo do item 22 e na página do item 23)
-- [ ] 72. [M] Teleatendimento (DECISÃO DO DONO 2026-11-04: adotar Google Agenda e Google Meet; vídeo próprio fica como opção futura): fase 1 = link do Google Meet criado no evento do Google Agenda, enviado ao paciente pelo Notta.psi (ver item 71); fase 2 chamada de vídeo e voz DENTRO do app (viabilidade analisada em 2026-11-04: viável com SDK gerenciado ou LiveKit; custo por minuto, sem gravação por padrão, sala com link de uso único para o paciente sem login, depende dos itens 71, 34 e 22). Sobre a regra do CFP: fontes secundárias dizem que a Resolução CFP 9/2024 revogou a 11/2018 e que o cadastro no e-Psi deixou de ser exigido; conferir o texto oficial antes de decidir. Se for hospedado por nós (tudo centralizado no Notta.psi): recomendação inicial P2P 1:1 com TURN próprio (coturn) em servidor separado, sem SFU e sem gravação; LiveKit próprio só se houver terapia de grupo. Fazer uma prova de conceito de 1 semana antes de comprometer (2 navegadores em Wi-Fi e 4G, medir qualidade e taxa de uso do relay)
+- [ ] 71. [M] Agenda: marcar, confirmação automática e lembretes ao paciente (WhatsApp ou e-mail), controle de falta, cancelamento e reagendamento (o Hora H, outro app do dono, já tem agenda, lembretes e WhatsApp: avaliar reaproveitar). DECISÃO DO DONO (2026-11-04): integrar com Google Agenda (espelho de mão única, praxis -> Google; evento com título genérico, paciente fora do evento) e gerar o link do Google Meet no evento; o link é enviado ao paciente pelo próprio praxis.psi. Pontos a verificar: escopo OAuth e verificação do app no Google, tokens expiram em 7 dias enquanto o app está em modo de teste, e o vídeo passa a ficar sob o Google (contar no termo do item 22 e na página do item 23)
+- [ ] 72. [M] Teleatendimento (DECISÃO DO DONO 2026-11-04: adotar Google Agenda e Google Meet; vídeo próprio fica como opção futura): fase 1 = link do Google Meet criado no evento do Google Agenda, enviado ao paciente pelo praxis.psi (ver item 71); fase 2 chamada de vídeo e voz DENTRO do app (viabilidade analisada em 2026-11-04: viável com SDK gerenciado ou LiveKit; custo por minuto, sem gravação por padrão, sala com link de uso único para o paciente sem login, depende dos itens 71, 34 e 22). Sobre a regra do CFP: fontes secundárias dizem que a Resolução CFP 9/2024 revogou a 11/2018 e que o cadastro no e-Psi deixou de ser exigido; conferir o texto oficial antes de decidir. Se for hospedado por nós (tudo centralizado no praxis.psi): recomendação inicial P2P 1:1 com TURN próprio (coturn) em servidor separado, sem SFU e sem gravação; LiveKit próprio só se houver terapia de grupo. Fazer uma prova de conceito de 1 semana antes de comprometer (2 navegadores em Wi-Fi e 4G, medir qualidade e taxa de uso do relay)
 - [ ] 73. [M] Financeiro do psicólogo: pagamentos e recebimentos, mensalidade, pacote ou sessão avulsa, sessões realizadas ou pendentes, inadimplência (o Hora H já integra Asaas: avaliar reaproveitar)
 - [ ] 74. [M] Recibos, atestados e encaminhamentos emitidos pelo app (junto do item 38; regras do CFP a conferir)
 - [ ] 75. [M] Relatório financeiro simples e indicadores (pacientes ativos, atendimentos, taxa de faltas e cancelamentos, receita mensal, inadimplentes)
@@ -120,7 +122,7 @@ Já existe: registro rápido da nota pós-sessão, rascunho por IA com linguagem
 
 ### Planos
 - [ ] 77. [processo] Planos: a proposta abaixo veio de uma psicóloga e foi organizada em 2026-11-04. Preços, limites e a lista final de cada plano são decisão do dono; nada aqui está implementado
-- [ ] 78. [B] Aplicar o plano no sistema: limite de psicólogos ativos por clínica, limite diário de gerações de IA por plano (hoje `NOTTA_IA_LIMITE_DIARIO` vale para todos) e liberação de funcionalidades por plano (depende do item 33)
+- [ ] 78. [B] Aplicar o plano no sistema: limite de psicólogos ativos por clínica, limite diário de gerações de IA por plano (hoje `PRAXIS_IA_LIMITE_DIARIO` vale para todos) e liberação de funcionalidades por plano (depende do item 33)
 
 ### Proposta dos 3 planos (rascunho para o dono decidir)
 Cada clínica é um cliente; o plano Individual é uma clínica de um psicólogo só. Funcionalidades não existentes ainda ficam marcadas com o número do item.

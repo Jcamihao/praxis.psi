@@ -1,7 +1,6 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   IsEmail,
-  IsIn,
   IsOptional,
   IsString,
   Length,
@@ -70,10 +69,4 @@ export class EditarPacienteDto {
   @IsOptional()
   @Email()
   email?: string | null;
-}
-
-// Exclusao (item 26): so com a palavra exata. Campo extra = 400 (forbidNonWhitelisted).
-export class ExcluirPacienteDto {
-  @IsIn(['EXCLUIR'])
-  confirmacao!: 'EXCLUIR';
 }

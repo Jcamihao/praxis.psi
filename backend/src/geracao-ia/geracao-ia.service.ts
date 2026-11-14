@@ -28,7 +28,7 @@ import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { inicioDoDia, proximaMeiaNoite } from './dia-sp';
 import type { PreviaIaDto } from './geracao-ia.dto';
 import { GeracaoIaExecutor } from './geracao-ia.executor';
-import { aadGeracao } from './geracao-ia.tipos';
+import { aadGeracao, SO_PACIENTE_VIVO } from './geracao-ia.tipos';
 
 const PREVIA_VALE_MS = 30 * 60_000;
 // PENDENTE sem terminar ha mais que isso vira FALHOU (o SelahIA espera ate 45 s; o cliente, 50 s).
@@ -36,8 +36,6 @@ const PENDENTE_VELHO_MS = 120_000;
 
 const IA_INDISPONIVEL = 'IA indisponivel';
 const PACIENTE_NAO_ENCONTRADO = 'Paciente nao encontrado';
-// Pedido de IA de paciente excluido (item 26) nao existe para o app: 404 em toda rota por id.
-const PACIENTE_ATIVO = { origem: { paciente: { excluidoEm: null } } };
 const DOCUMENTO_NAO_ENCONTRADO = 'Documento nao encontrado';
 const GERACAO_NAO_ENCONTRADA = 'Geracao nao encontrada';
 const SO_NOTA_BRUTA = 'A origem precisa ser uma nota bruta';
@@ -169,7 +167,9 @@ export class GeracaoIaService {
       r = await this.tenant.runComoUsuario(user, async (tx) => {
         await this.expirarPendentes(tx, user);
         const ler = () =>
-          tx.geracaoIa.findFirst({ where: { id, ...dono, ...PACIENTE_ATIVO } });
+          tx.geracaoIa.findFirst({
+            where: { id, ...dono, ...SO_PACIENTE_VIVO },
+          });
         const g = await ler();
         if (!g) throw new NotFoundException(GERACAO_NAO_ENCONTRADA);
         const pronta = this.respostaSemDisparar(g);
@@ -194,6 +194,7 @@ export class GeracaoIaService {
           where: {
             id,
             ...dono,
+            ...SO_PACIENTE_VIVO,
             OR: [
               { estado: 'PREVIA', expiraEm: { gt: agora } },
               { estado: 'FALHOU', retentavel: true },
@@ -241,7 +242,7 @@ export class GeracaoIaService {
           id,
           clinicaId: user.clinicaId,
           psicologoId: user.psicologoId,
-          ...PACIENTE_ATIVO,
+          ...SO_PACIENTE_VIVO,
         },
       });
     });
@@ -276,7 +277,7 @@ export class GeracaoIaService {
           id,
           clinicaId: user.clinicaId,
           psicologoId: user.psicologoId,
-          ...PACIENTE_ATIVO,
+          ...SO_PACIENTE_VIVO,
         },
       });
       if (!g) throw new NotFoundException(GERACAO_NAO_ENCONTRADA);

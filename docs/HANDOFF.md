@@ -21,7 +21,7 @@ Este documento é para um agente de código (Codex ou outro Claude) que vai cont
 - [ ] Revisão jurídica do texto do termo (`v1-rascunho`) e do plano de incidente (`docs/PLANO-DE-INCIDENTE.md`); depois ligar `PRAXIS_TERMO_REVISADO=1` em produção. Fazer um simulado de incidente.
 - [ ] Cadastrar o OAuth no Google Cloud e preencher `PRAXIS_GOOGLE_CLIENT_ID`, `PRAXIS_GOOGLE_CLIENT_SECRET` e `PRAXIS_GOOGLE_REDIRECT_URI` no `.env` do servidor (passo a passo em `docs/GOOGLE-OAUTH.md`; destrava o item 71 de ponta a ponta). Ninguém testou com o Google real ainda.
 - [ ] Contratar o plano pago do Gemini antes de qualquer dado real passar pela IA.
-- [x] Renomear `NottaPsiBack` para `PraxisPsiBack` nos dois lados (feito em 2026-11-13, seção 0.2).
+- [ ] **CONFLITO a resolver:** o praxis.psi envia `x-source-app: PraxisPsiBack`, mas o SelahIA (`/home/caminhao/codeStage/SelahIA`, commit local `c0b0d95`, de 2026-11-13) trocou o nome para `PsicologiaBack` (tirou toda referência a Notta.psi e Praxis). Os dois lados precisam do MESMO nome; hoje divergem (ver seção 0.2). Decidir qual vale e ajustar o outro lado.
 
 **B. Decisões de produto abertas:** ver a seção 7 (item 67, salvar rascunho no celular, registro manual de consentimento, planos, canal do paciente, reativação de psicólogo, entre outras).
 
@@ -54,7 +54,7 @@ Este documento é para um agente de código (Codex ou outro Claude) que vai cont
 
 ## 0.2 Renomear `NottaPsiBack` (feito em 2026-11-13)
 
-O identificador do app no SelahIA agora é `PraxisPsiBack` nos dois lados (`x-source-app` neste repositório; `SELAH_APP_KEYS` e testes no SelahIA). O SelahIA não guarda o nome no código, só lê o par `Nome:chave` de `SELAH_APP_KEYS`; o `.env` de desenvolvimento dele usa a chave legada `SELAH_INTERNAL_API_KEYS`, então nada a trocar lá. Verificado: unit `src/ia` (180) e e2e `geracao-ia` (56) neste repositório, e o e2e do adapter no SelahIA (5), todos verdes. NÃO verificado: geração real contra o SelahIA local com o nome novo. Se o SelahIA for para produção, usar `PraxisPsiBack:<chave>` em `SELAH_APP_KEYS` e `PraxisPsiBack:2` em `SELAH_RATE_LIMITS`. As notas da v2.7.0 do SelahIA e o plano antigo ainda citam `NottaPsiBack` de propósito (registro histórico).
+**ATENÇÃO (descoberto no fim de 2026-11-13, depois do texto abaixo):** o SelahIA ganhou o commit `c0b0d95` ("chave de app vira PsicologiaBack"), então o nome lá agora é `PsicologiaBack`, enquanto este repositório usa `PraxisPsiBack` (commit `refactor: identificador do app no SelahIA passa a PraxisPsiBack`). Decisão do dono pendente. Enquanto divergirem, a IA do praxis.psi só funciona contra o SelahIA em modo de chave legada (`SELAH_INTERNAL_API_KEYS`, que não valida o nome); com `SELAH_APP_KEYS` dá 401. Texto original: o identificador do app no SelahIA era `PraxisPsiBack` nos dois lados (`x-source-app` neste repositório; `SELAH_APP_KEYS` e testes no SelahIA). O SelahIA não guarda o nome no código, só lê o par `Nome:chave` de `SELAH_APP_KEYS`; o `.env` de desenvolvimento dele usa a chave legada `SELAH_INTERNAL_API_KEYS`, então nada a trocar lá. Verificado: unit `src/ia` (180) e e2e `geracao-ia` (56) neste repositório, e o e2e do adapter no SelahIA (5), todos verdes. NÃO verificado: geração real contra o SelahIA local com o nome novo. Se o SelahIA for para produção, usar `PraxisPsiBack:<chave>` em `SELAH_APP_KEYS` e `PraxisPsiBack:2` em `SELAH_RATE_LIMITS`. As notas da v2.7.0 do SelahIA e o plano antigo ainda citam `NottaPsiBack` de propósito (registro histórico).
 
 ---
 

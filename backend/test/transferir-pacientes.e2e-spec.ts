@@ -315,7 +315,10 @@ describe('transferencia de pacientes (item 67, API + banco)', () => {
     );
 
     // P4: excluido (anonimizado) por A antes da transferencia: fica com A.
-    await com(A.token, http().delete(`/pacientes/${P4}`)).expect(200);
+    await com(
+      A.token,
+      http().post(`/pacientes/${P4}/excluir`).send({ confirmacao: 'EXCLUIR' }),
+    ).expect(200);
 
     // Rascunho: marca o relogio de atualizadoEm para comparar depois.
     rascunhoAntes = await comoDono(

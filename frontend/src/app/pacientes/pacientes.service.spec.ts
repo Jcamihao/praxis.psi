@@ -49,12 +49,12 @@ describe('PacientesService', () => {
     r.flush(P);
   });
 
-  it('excluir: DELETE /api/pacientes/:id sem corpo, devolve a data da exclusao', () => {
+  it('excluir: POST /api/pacientes/:id/excluir com confirmacao EXCLUIR, devolve a data da exclusao', () => {
     let got: { excluidoEm: string } | undefined;
     servico.excluir(P.id).subscribe((r) => (got = r));
-    const r = ctrl.expectOne(`/api/pacientes/${P.id}`);
-    expect(r.request.method).toBe('DELETE');
-    expect(r.request.body).toBeNull();
+    const r = ctrl.expectOne(`/api/pacientes/${P.id}/excluir`);
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body).toEqual({ confirmacao: 'EXCLUIR' });
     r.flush({ excluidoEm: '2026-11-11T12:00:00.000Z' });
     expect(got).toEqual({ excluidoEm: '2026-11-11T12:00:00.000Z' });
   });

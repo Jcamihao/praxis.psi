@@ -22,7 +22,7 @@ import {
   subirSelahiaFalso,
 } from './selahia-falso';
 
-// Exclusao por anonimizacao (item 26) pela API: DELETE /pacientes/:id, o 404 identico, o uso normal
+// Exclusao por anonimizacao (item 26) pela API: POST /pacientes/:id/excluir, o 404 identico, o uso normal
 // barrado, o texto original fora de TODAS as colunas (decifrado como dono), a trilha, a corrida e a
 // falha no meio. Roda no Postgres real (RLS + funcao SECURITY DEFINER). Nao faz TRUNCATE nem DDL.
 const SENHA = 'senha-forte-123';
@@ -230,9 +230,27 @@ async function pacienteComHistorico(u: Usuario) {
   return { pid, rascunho, aprovado, pronta, previa: previaIa, falhou };
 }
 
-// Excluir pela API: o paciente do token. Devolve a resposta crua.
+// Excluir pela API: o paciente do token, com a confirmacao exata. Devolve a resposta crua.
 const excluir = (u: Usuario | undefined, pid: string) =>
-  com(u?.token, http().delete(`/pacientes/${pid}`));
+  com(
+    u?.token,
+    http().post(`/pacientes/${pid}/excluir`).send({ confirmacao: 'EXCLUIR' }),
+  );
+
+// Prova que o paciente segue legivel e nao anonimizado (nome original, sem excluidoEm, sem trilha).
+async function seguePacienteIntacto(u: Usuario, pid: string) {
+  await com(u.token, http().get(`/pacientes/${pid}`)).expect(200);
+  const t = await lerTudo(u, pid);
+  expect(t.pacientes[0].excluidoEm).toBeNull();
+  expect(
+    cripto.decifrar(
+      u.clinicaId,
+      t.pacientes[0].nomeCifrado,
+      aadDe('Paciente', 'nomeCifrado', pid, u.psicologoId),
+    ),
+  ).toBe(NOME);
+  expect(t.exclusoes).toHaveLength(0);
+}
 
 beforeAll(async () => {
   falso = await subirSelahiaFalso();
@@ -260,11 +278,51 @@ afterAll(async () => {
   process.env = envAntes;
 });
 
-describe('DELETE /pacientes/:id (item 26, LGPD)', () => {
+describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
   it('sem token: 401 (e nada muda)', async () => {
     const p = await pacienteComHistorico(admin);
     await excluir(undefined, p.pid).expect(401);
     await com(admin.token, http().get(`/pacientes/${p.pid}`)).expect(200);
+  });
+
+  it('sem corpo: 400 e o paciente segue intacto', async () => {
+    const dono = await novaClinica(email('corpo-a'));
+    const p = await pacienteComHistorico(dono);
+    await com(dono.token, http().post(`/pacientes/${p.pid}/excluir`)).expect(
+      400,
+    );
+    await seguePacienteIntacto(dono, p.pid);
+  });
+
+  it('confirmacao em minuscula (excluir): 400 e o paciente segue intacto', async () => {
+    const dono = await novaClinica(email('corpo-b'));
+    const p = await pacienteComHistorico(dono);
+    await com(
+      dono.token,
+      http()
+        .post(`/pacientes/${p.pid}/excluir`)
+        .send({ confirmacao: 'excluir' }),
+    ).expect(400);
+    await seguePacienteIntacto(dono, p.pid);
+  });
+
+  it('confirmacao certa com campo extra: 400 e o paciente segue intacto', async () => {
+    const dono = await novaClinica(email('corpo-c'));
+    const p = await pacienteComHistorico(dono);
+    await com(
+      dono.token,
+      http()
+        .post(`/pacientes/${p.pid}/excluir`)
+        .send({ confirmacao: 'EXCLUIR', extra: 1 }),
+    ).expect(400);
+    await seguePacienteIntacto(dono, p.pid);
+  });
+
+  it('DELETE /pacientes/:id nao existe mais: 404', async () => {
+    const dono = await novaClinica(email('delete-antigo'));
+    const p = await pacienteComHistorico(dono);
+    await com(dono.token, http().delete(`/pacientes/${p.pid}`)).expect(404);
+    await seguePacienteIntacto(dono, p.pid);
   });
 
   it('o proprio paciente: 200 com excluidoEm (ISO); GET 404; some da lista e fica fora do que o app ve', async () => {

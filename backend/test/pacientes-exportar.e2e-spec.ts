@@ -286,7 +286,12 @@ describe('GET /pacientes/:id/exportar (item 26, portabilidade)', () => {
   it('paciente excluido nao exporta: 404 identico ao inexistente', async () => {
     const dono = await novaClinica(email('excluido'));
     const p = await pacienteComHistorico(dono);
-    await com(dono.token, http().delete(`/pacientes/${p.pid}`)).expect(200);
+    await com(
+      dono.token,
+      http()
+        .post(`/pacientes/${p.pid}/excluir`)
+        .send({ confirmacao: 'EXCLUIR' }),
+    ).expect(200);
     const r = await exportar(dono, p.pid).expect(404);
     const inexistente = await exportar(dono, randomUUID()).expect(404);
     expect(r.body).toEqual(inexistente.body);

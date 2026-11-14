@@ -2,6 +2,8 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { EstadoConsentimento } from './consentimento.service';
 
+export const CONFIRMACAO_EXCLUSAO = 'EXCLUIR';
+
 // Corpo das respostas de /pacientes (contrato.md, item 9).
 export interface Paciente {
   id: string;
@@ -58,9 +60,11 @@ export class PacientesService {
     });
   }
 
-  // Exclusao por anonimizacao (LGPD), irreversivel. 200 traz so a data; 404 vale para inexistente,
-  // alheio e ja excluido (mesmo corpo).
+  // Exclusao por anonimizacao (LGPD), irreversivel. O corpo exige a palavra exata (trava no
+  // servidor, 400 sem ela). 200 traz so a data; 404 vale para inexistente, alheio e ja excluido.
   excluir(id: string) {
-    return this.http.delete<{ excluidoEm: string }>(`/api/pacientes/${id}`);
+    return this.http.post<{ excluidoEm: string }>(`/api/pacientes/${id}/excluir`, {
+      confirmacao: CONFIRMACAO_EXCLUSAO,
+    });
   }
 }

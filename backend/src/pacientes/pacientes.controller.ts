@@ -1,8 +1,8 @@
 import {
   Body,
   Controller,
-  Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -12,7 +12,11 @@ import {
 import type { Response } from 'express';
 import { UsuarioAtual, type UsuarioAutenticado } from '../auth/jwt-auth.guard';
 import { LimiteExportar } from '../limite-tentativas/limite-tentativas.guard';
-import { CriarPacienteDto, EditarPacienteDto } from './pacientes.dto';
+import {
+  CriarPacienteDto,
+  EditarPacienteDto,
+  ExcluirPacienteDto,
+} from './pacientes.dto';
 import { PacientesService } from './pacientes.service';
 
 // Qualquer usuario autenticado (ADMIN tambem atende). Sem @PermiteSenhaProvisoria: dado clinico.
@@ -51,12 +55,17 @@ export class PacientesController {
     return this.pacientes.atualizar(user, id, dto);
   }
 
-  // Exclusao por anonimizacao (LGPD, item 26). 200 com { excluidoEm }. Sem
+  // Exclusao por anonimizacao (LGPD, item 26). POST exige o corpo { confirmacao: 'EXCLUIR' }: sem
+  // corpo, outra palavra ou campo extra = 400 e nada muda. 200 com { excluidoEm }. Sem
   // @PermiteSenhaProvisoria: dado clinico. ADMIN nao exclui paciente de colega (404 identico).
-  @Delete(':id')
+  @Post(':id/excluir')
+  @HttpCode(200)
   excluir(
     @UsuarioAtual() user: UsuarioAutenticado,
     @Param('id', ParseUUIDPipe) id: string,
+    // O dto so valida o corpo (pipe global); o service nao le o campo.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    @Body() _dto: ExcluirPacienteDto,
   ) {
     return this.pacientes.excluir(user, id);
   }

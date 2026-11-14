@@ -479,7 +479,7 @@ describe('PacienteFormPage', () => {
     });
 
     describe('excluir paciente', () => {
-      const urlExcluir = `/api/pacientes/${ID}`;
+      const urlExcluir = `/api/pacientes/${ID}/excluir`;
       const abrir = () => el().querySelector('[data-teste="excluir-abrir"]') as HTMLButtonElement;
       const confirmacao = () => el().querySelector('[data-teste="confirmacao-excluir"]');
       const nomeInput = () => el().querySelector('#pc-excluir-nome') as HTMLInputElement;
@@ -574,7 +574,7 @@ describe('PacienteFormPage', () => {
         }
       });
 
-      it('uma unica chamada DELETE mesmo com cliques repetidos; botao mostra "Excluindo…"', async () => {
+      it('uma unica chamada POST com a confirmacao EXCLUIR mesmo com cliques repetidos; botao mostra "Excluindo…"', async () => {
         await carregar();
         await abrirConfirmacao();
         digitarNome(P.nome);
@@ -583,7 +583,8 @@ describe('PacienteFormPage', () => {
         botaoExcluir()!.click();
         await fixture.whenStable();
         const r = ctrl.expectOne(urlExcluir);
-        expect(r.request.method).toBe('DELETE');
+        expect(r.request.method).toBe('POST');
+        expect(r.request.body).toEqual({ confirmacao: 'EXCLUIR' });
         ctrl.expectNone(urlExcluir);
         expect(botaoExcluir()!.textContent?.trim()).toBe('Excluindo…');
         expect(botaoExcluir()!.disabled).toBeTrue();

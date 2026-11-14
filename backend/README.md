@@ -63,7 +63,7 @@ Tabela `Auditoria` (migration `20261101120000_auditoria`), modulo `src/auditoria
 
 ## Variaveis
 
-Ver `.env.example` (PORT, DATABASE_URL, DATABASE_URL_OWNER, PRAXIS_TRUST_PROXY, PRAXIS_MASTER_KEY, PRAXIS_JWT_SECRET, PRAXIS_CORS_ORIGIN, PRAXIS_API_PREFIXO, PRAXIS_IA_HABILITADA, SELAHIA_URL, SELAHIA_API_KEY, PRAXIS_IA_LIMITE_DIARIO, PRAXIS_RETENCAO_RASCUNHO_DIAS, PRAXIS_APP_URL, PRAXIS_TERMO_REVISADO).
+Ver `.env.example` (PORT, DATABASE_URL, DATABASE_URL_OWNER, PRAXIS_TRUST_PROXY, PRAXIS_MASTER_KEY, PRAXIS_JWT_SECRET, PRAXIS_CORS_ORIGIN, PRAXIS_API_PREFIXO, PRAXIS_IA_HABILITADA, SELAHIA_URL, SELAHIA_API_KEY, PRAXIS_IA_LIMITE_DIARIO, PRAXIS_RETENCAO_RASCUNHO_DIAS, PRAXIS_APP_URL, PRAXIS_TERMO_REVISADO, PRAXIS_GOOGLE_CLIENT_ID, PRAXIS_GOOGLE_CLIENT_SECRET, PRAXIS_GOOGLE_REDIRECT_URI).
 Obrigatorias no boot hoje: `DATABASE_URL`, `PRAXIS_MASTER_KEY` e `PRAXIS_JWT_SECRET`. `PRAXIS_TRUST_PROXY` tambem e obrigatoria (`0` = sem proxy), EXCETO quando `NODE_ENV` (aparado, sem caixa) e `development` ou `test`: `Production`, `production`, `staging` ou `NODE_ENV` ausente (comum em imagem Docker) exigem a variavel. No dev local use `NODE_ENV=development`. Cada modulo novo valida a propria env.
 
 - O `.env.example` traz `PRAXIS_JWT_SECRET` e `PRAXIS_MASTER_KEY` VAZIOS: gere os seus (comandos no arquivo).
@@ -112,6 +112,8 @@ Tabela `Paciente`, RLS `psicologo_proprio` (cada psicologo ve so os proprios, AD
 - `GET /pacientes` -> 200 array dos PROPRIOS, ordenado por nome (pt-BR, sem caixa/acento), teto de 500.
 - `GET /pacientes/:id` -> 200 igual ao POST. Inexistente, de colega ou de outra clinica = o MESMO 404 `Paciente nao encontrado`. `:id` que nao e uuid = 400.
 - `PATCH /pacientes/:id` corpo parcial dos mesmos campos; `null` limpa nascimento/telefone/e-mail; `nome` nao aceita null; corpo vazio = 400; 404 igual ao GET.
+- `GET /pacientes/:id/exportar` (item 26, LGPD) -> 200 arquivo JSON `paciente-<id>-<AAAAMMDD>.json` (`Content-Disposition: attachment`, `Cache-Control: no-store`) com `versao: 1`, `paciente`, `consentimentos`, `documentos` (com o texto decifrado), `convites`, `pedidosDeIa` e `acessos` (trilha deste psicologo sobre o paciente, sem `recursoId`). Teto de 5000 documentos (acima = 413). Audita `EXPORTOU`. Alheio, inexistente ou excluido = 404 igual.
+- `POST /pacientes/:id/excluir` body `{confirmacao: 'EXCLUIR'}` (outro valor ou campo extra = 400) -> 200 `{ok: true, excluidoEm}`. Exclusao por ANONIMIZACAO, irreversivel: a funcao do banco `anonimizar_paciente` troca o conteudo por tombstones e apaga os identificadores; o paciente vira 404 em todas as rotas. Audita `EXCLUIU`. Detalhes e limites: `docs/ACESSO.md`, secao "Exportar e excluir o paciente (item 26)". Migration `20261110120000_anonimizar_paciente`; teste de banco `test/anonimizacao-paciente-rls.e2e-spec.ts`, HTTP `test/exclusao-paciente.e2e-spec.ts`.
 - Campo extra (`clinicaId`, `psicologoId`, `id`) = 400; sem token = 401; senha provisoria = 403 `Troca de senha obrigatoria`. Sem DELETE (item 26).
 
 ## Limite de tentativas

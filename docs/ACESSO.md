@@ -263,7 +263,7 @@ Decisao do dono (2026-11-05): **previa obrigatoria** (o psicologo ve e confirma 
 
 ## Exclusao de paciente por anonimizacao (item 26, fatia do back)
 
-- Rota: `DELETE /pacientes/:id` (200 `{ excluidoEm }`). So o proprio psicologo (ADMIN nao exclui paciente de colega). Inexistente, alheio e ja excluido = o MESMO 404 (`P0002` da funcao `anonimizar_paciente`, sem pre-checagem no app). 409 se um documento ou geracao nasceu no meio (tombstone faltando; tente de novo).
+- Rota: `POST /pacientes/:id/excluir` com corpo `{ confirmacao: 'EXCLUIR' }` (200 `{ excluidoEm }`). Corpo ausente, confirmacao diferente de `EXCLUIR` (inclusive minuscula) ou campo extra = 400, sem alterar nada no banco; `DELETE /pacientes/:id` nao existe (404). Contrato fechado em 2026-11-13 ao integrar a branch do Claude, que tinha `DELETE` sem confirmacao no servidor. So o proprio psicologo (ADMIN nao exclui paciente de colega). Inexistente, alheio e ja excluido = o MESMO 404 (`P0002` da funcao `anonimizar_paciente`, sem pre-checagem no app). 409 se um documento ou geracao nasceu no meio (tombstone faltando; tente de novo).
 - O app calcula os tombstones cifrados com o AAD de cada linha e a funcao SQL (dona `praxis_owner`, flag `app.anonimizando`) so troca esses valores e marca `excluidoEm`. Auditoria `EXCLUIU` na mesma transacao: se ela falha, nada muda. Mapa da geracao vira `[]` (lista JSON, o executor itera sobre ele).
 - Todo caminho que le paciente, documento, geracao, consentimento ou convite filtra paciente excluido (`excluidoEm: null`, ou `SO_PACIENTE_VIVO` nas geracoes) e responde 404 identico.
 - IA em voo (limite): a chamada ao SelahIA que ja saiu antes da exclusao nao volta (rede, fora de transacao); o texto anonimizado (sem identificadores) ja estava la. Quando ela responde, o INSERT do documento e barrado pelo trigger `documento_paciente_excluido`, a transacao desfaz e o pedido vira FALHOU com texto tombstone. Provado em `test/pacientes-excluir.e2e-spec.ts` (IA em voo).
@@ -293,3 +293,9 @@ Decisao do dono (2026-11-05): **previa obrigatoria** (o psicologo ve e confirma 
 - Limite: `transferir`, 60 por hora por psicologo (conta 4xx tambem, como os outros limites).
 - Nao foi decidido (pendente do dono): (1) se a lei exige NOVO consentimento do paciente para o novo psicologo; hoje o consentimento concedido passa ao destino, sem nova coleta. (2) Pedido ACEITO que nunca termina (o destino para de executar) trava novas transferencias da mesma origem: o ADMIN so cancela PENDENTE, e nao ha cancelamento depois do aceite. (3) Pedido PENDENTE vencido ainda conta como aberto ate o ADMIN cancelar.
 - Provado em `test/transferir-pacientes.e2e-spec.ts` (serial: envelhece pedido com `DISABLE TRIGGER` dentro da transacao) e em `src/transferencias/*.spec.ts`.
+
+## Agenda Google (item 71, em andamento)
+
+- `IntegracaoGoogle` e `Compromisso` têm RLS ENABLE + FORCE por clínica e psicólogo. O runtime `praxis_app` não apaga linhas nem atualiza o token cifrado; o token de refresh e o link Meet usam AES-GCM com AAD da própria linha.
+- O evento externo recebe apenas título genérico, horário e Meet; nunca nome do paciente, descrição, convite, local ou anexo. A sincronização usa `sendUpdates=none`.
+- Cada psicólogo conecta uma conta pessoal ou do consultório. OAuth real ainda depende de credenciais e verificação do aplicativo Google.

@@ -67,6 +67,8 @@ Repositório: `/home/caminhao/codeStage/Notta.psi` (git local, branch `master`; 
 
 ## 2. Regras do dono (não negocie)
 
+- **Regras de git:** `master` = produção, `develop` = testes; nunca commit direto de feature em nenhuma das duas. Demanda nova abre `feat/<nome>` (ou `fix/<nome>`) a partir de `develop`; ao terminar, merge `--no-ff` em `develop` e a branch de trabalho é apagada; merge em `master` só a pedido explícito do dono. Repo novo nasce com `master` + `develop`. Em `Leke/` a principal é `main`, sem `develop`.
+- **Branch de trabalho (2026-11-30):** nenhuma aberta. `master` e `develop` estão iguais (`9ad08ef` mais este commit de docs) e foram enviadas ao remoto `origin` (`Jcamihao/Notta.psi`, SSH). Sem tag: o produto ainda não teve release.
 - Nunca faça push, merge ou deploy por conta própria. Commit só quando fizer parte do trabalho pedido, um por etapa, em português, com caminhos explícitos (`git add <caminho>`, nunca `git add -A`), sem `--amend`, `reset` ou `rebase`.
 - Decisões de produto são do dono. Quando faltar uma, pare e pergunte com uma recomendação sua (seção 7). Não invente regra de negócio.
 - Nunca copie segredo em chat, relatório ou commit. Nunca registre texto clínico, senha, token ou chave em log.

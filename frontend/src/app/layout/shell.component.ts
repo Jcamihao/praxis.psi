@@ -32,7 +32,7 @@ import { NavItemComponent } from '../ui/nav-item.component';
 import { NoticeComponent } from '../ui/notice.component';
 import { WordmarkComponent } from '../ui/wordmark.component';
 
-// Menu lateral preto de 196px (brandbook, secao 15). Abaixo de 832px vira barra no topo com menu
+// Menu lateral preto de 240px (brandbook, secao 15 pede 196px; dono pediu mais largo em 2026-12-21). Abaixo de 832px vira barra no topo com menu
 // recolhivel (botao com aria-expanded). Com senha provisoria nao ha navegacao: sobram o logo e o
 // menu da conta com Sair (o guard trava as rotas do mesmo jeito).
 @Component({
@@ -211,7 +211,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
   `,
   styles: `
     :host {
-      --menu-largura: 196px;
+      --menu-largura: 240px;
       display: grid;
       grid-template-columns: var(--menu-largura) minmax(0, 1fr);
       align-content: start;

@@ -143,3 +143,14 @@ Cada clínica é um cliente; o plano Individual é uma clínica de um psicólogo
 | Suporte | padrão | padrão | prioritário |
 
 Pontos para o dono decidir: preços; limite diário de IA de cada plano (cada geração custa e o Gemini precisa do plano pago); se "multidisciplinar" significa outras profissões (muda o produto); se o financeiro básico do Individual inclui recibo; se o acompanhamento entre sessões é recurso Plus ou vai para todos (a psicóloga o chamou de diferencial).
+
+
+## Fase 9 — Features clínicas inspiradas no RecFlow (decisão do dono, 2026-12-21)
+Só as IDEIAS foram aproveitadas, adaptadas à psicologia; nenhum código ou texto do RecFlow foi copiado. Ordem decidida pelo dono ("Passaporte primeiro"). Foco clínico. FORA por decisão: WhatsApp (desligado por enquanto), cobrança do paciente (pacotes e parcelas), medicações/base Anvisa (psicólogo não prescreve). Regra de trabalho: o agente faz só o BACK; o que precisar de tela, rota de front ou botão vai para `docs/PROMPT-TELAS.md` (o dono manda ao Claude Design).
+- [ ] 80. [M] Passaporte do Paciente: triagem pré-sessão preenchida pelo paciente no celular, por link de uso único (reusa o padrão do `convite-consentimento`); o psicólogo lê o resumo na ficha antes da sessão
+- [ ] 81. [M] Retornos a vencer: lista de pacientes sem sessão há N dias ou com faltas, com texto de mensagem pronto para COPIAR (sem WhatsApp)
+- [ ] 82. [M] Ficha de evolução: resumo da última sessão, combinados e pendências à vista
+- [ ] 83. [M] Escalas clínicas (PHQ-9, GAD-7 etc.) com gráfico de evolução (licença de cada escala a conferir antes)
+- [ ] 84. [B] Documentos em PDF para imprimir e ASSINAR À MÃO (declaração de comparecimento, relatório, encaminhamento, orientações); absorve os itens 30 e 38
+- [ ] 85. [M] Áudio e transcrição da sessão (é o item 37; exige consentimento específico de gravação, áudio apagado ao fim da transcrição, plano B de até 48 h se falhar)
+- [ ] 86. [processo] Assinatura eletrônica simples nos documentos: SÓ depois de um plano explicado ao dono (ele quer entender); apoia-se na aprovação humana (item 15) e na trilha de auditoria (item 11). Certificado ICP-Brasil fica como evolução futura; confirmar antes se o CFP exige ou oferece certificado

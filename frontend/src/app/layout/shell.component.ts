@@ -247,17 +247,17 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     }
     nav {
       display: grid;
-      gap: var(--space-3);
+      gap: var(--l-space-3);
     }
     .lateral-rodape {
       display: grid;
-      gap: var(--space-6);
+      gap: var(--l-space-6);
       margin-top: auto;
     }
     .quem {
       display: flex;
       align-items: center;
-      gap: var(--space-4);
+      gap: var(--l-space-4);
       min-width: 0;
     }
     .quem-texto {
@@ -276,10 +276,10 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     }
     .confirma {
       display: grid;
-      gap: var(--space-3);
-      padding: var(--space-5);
-      background: var(--ink-700);
-      border-radius: var(--radius-card);
+      gap: var(--l-space-3);
+      padding: var(--l-space-5);
+      background: var(--l-ink-700);
+      border-radius: var(--l-radius-card);
       font-size: var(--fs-day);
       line-height: var(--lh-body);
     }
@@ -295,15 +295,15 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     .confirma-acoes {
       display: flex;
       flex-wrap: wrap;
-      gap: var(--space-3);
+      gap: var(--l-space-3);
     }
     .acao {
       min-height: 32px;
-      padding: 0 var(--space-6);
+      padding: 0 var(--l-space-6);
       font: inherit;
       font-size: var(--fs-day);
       font-weight: var(--fw-medium);
-      color: var(--ink-900);
+      color: var(--l-ink-900);
       background: var(--accent);
       border: 0;
       border-radius: var(--radius-pill);
@@ -329,23 +329,23 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     @media (max-width: 831.98px) {
       :host {
         grid-template-columns: minmax(0, 1fr);
-        gap: var(--space-8);
-        padding: var(--space-5);
+        gap: var(--l-space-8);
+        padding: var(--l-space-5);
       }
       .lateral {
-        top: var(--space-5);
+        top: var(--l-space-5);
         z-index: 1;
         height: auto;
         max-height: calc(100dvh - 24px);
         border-radius: var(--radius-panel);
-        padding: var(--space-5) var(--space-5) var(--space-5) var(--space-7);
+        padding: var(--l-space-5) var(--l-space-5) var(--l-space-5) var(--l-space-7);
         overflow-y: auto;
       }
       .lateral-topo {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: var(--space-5);
+        gap: var(--l-space-5);
         min-height: var(--size-icon-btn);
       }
       .marca {
@@ -356,15 +356,15 @@ import { WordmarkComponent } from '../ui/wordmark.component';
       }
       .lateral-corpo {
         display: none;
-        margin-top: var(--space-8);
-        padding-bottom: var(--space-3);
+        margin-top: var(--l-space-8);
+        padding-bottom: var(--l-space-3);
       }
       .aberto .lateral-corpo,
       .sem-menu .lateral-corpo {
         display: flex;
       }
       .sem-menu .lateral-corpo {
-        margin-top: var(--space-6);
+        margin-top: var(--l-space-6);
       }
       .shell-conteudo {
         padding: 0;

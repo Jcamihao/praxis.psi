@@ -1,11 +1,11 @@
 :host {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
 }
 .ia-termos-linha {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   input {
     flex: 1 1 12rem;
     width: auto;
@@ -17,15 +17,15 @@
 .ia-termos-lista {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
   li {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
+    gap: var(--l-space-2);
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--l-space-5);
     background: var(--cream-200);
     border-radius: var(--radius-pill);
   }

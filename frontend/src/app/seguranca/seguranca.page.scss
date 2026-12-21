@@ -4,20 +4,20 @@
   min-height: 100dvh;
   padding: 22px 24px;
   @media (max-width: 30rem) {
-    padding: var(--space-6);
+    padding: var(--l-space-6);
   }
 }
 .seguranca {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--l-space-6);
   width: 100%;
   max-width: 44rem;
   margin-inline: auto;
-  padding: var(--space-9) var(--space-8);
+  padding: var(--space-9) var(--l-space-8);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   @media (max-width: 30rem) {
-    padding: var(--space-8) var(--space-6);
+    padding: var(--l-space-8) var(--l-space-6);
   }
   > * {
     margin: 0;
@@ -35,7 +35,7 @@ h2 {
   letter-spacing: var(--ls-display);
 }
 h3 {
-  margin-top: var(--space-3);
+  margin-top: var(--l-space-3);
   font-size: var(--fs-card-title);
   font-weight: var(--fw-medium);
   overflow-wrap: anywhere;
@@ -50,22 +50,22 @@ h3 {
 }
 .secao {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--l-space-5);
 }
 .itens {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--l-space-4);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 .item {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--l-space-2);
   justify-items: start;
-  padding: var(--space-5);
+  padding: var(--l-space-5);
   background: var(--white);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   p {
     margin: 0;
     color: var(--text-secondary);
@@ -75,6 +75,6 @@ h3 {
   }
 }
 .rodape {
-  padding-top: var(--space-5);
+  padding-top: var(--l-space-5);
   font-size: 14px;
 }

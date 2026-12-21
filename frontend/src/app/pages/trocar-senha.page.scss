@@ -3,7 +3,7 @@
 // trocar a senha provisoria e sobre sigilo, nao sobre erro.
 .senha {
   display: grid;
-  gap: var(--space-7);
+  gap: var(--l-space-7);
   max-width: 36rem;
   h1 {
     margin: 0;
@@ -14,28 +14,28 @@
   color: var(--text-secondary);
 }
 .senha-sigilo {
-  padding: var(--space-7) var(--space-8);
+  padding: var(--l-space-7) var(--l-space-8);
   color: var(--ink-300);
   background: var(--bg-sidebar);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   p {
     margin: 0;
   }
 }
 .senha-sigilo .senha-sigilo-titulo {
-  margin-bottom: var(--space-2);
+  margin-bottom: var(--l-space-2);
   color: var(--cream-100);
   font-weight: var(--fw-medium);
 }
 .senha-form {
-  padding: var(--space-8);
+  padding: var(--l-space-8);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
 }
 
 @media (max-width: 30rem) {
   .senha-form,
   .senha-sigilo {
-    padding: var(--space-6);
+    padding: var(--l-space-6);
   }
 }

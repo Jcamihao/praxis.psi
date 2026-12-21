@@ -6,14 +6,14 @@
 }
 .pacientes {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--l-space-6);
 }
 .pacientes-topo {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-6);
+  gap: var(--l-space-6);
 }
 .pacientes-lead {
   max-width: 62ch;
@@ -27,7 +27,7 @@
 .pacientes-lista {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
+  gap: var(--l-space-6);
   overflow-x: auto;
 }
 
@@ -36,17 +36,17 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
-  gap: var(--space-6);
-  padding: var(--space-6);
+  gap: var(--l-space-6);
+  padding: var(--l-space-6);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
 }
 .busca-form {
   min-width: 0;
   margin: 0;
 }
 .busca-campo {
-  gap: var(--space-2);
+  gap: var(--l-space-2);
 }
 .busca-entrada {
   position: relative;
@@ -54,12 +54,12 @@
 }
 .busca-entrada input {
   // Deixa o texto depois da lupa (esquerda + icone de 18 + folga).
-  padding-left: calc(var(--space-9) + var(--space-3));
+  padding-left: calc(var(--space-9) + var(--l-space-3));
 }
 .busca-lupa {
   position: absolute;
   top: 50%;
-  left: var(--space-6);
+  left: var(--l-space-6);
   translate: 0 -50%;
   color: var(--text-secondary);
   pointer-events: none;
@@ -67,7 +67,7 @@
 .busca-filtro {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
 }
 .busca-nota,
 .busca-contagem,
@@ -81,10 +81,10 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-6);
+  gap: var(--l-space-3) var(--l-space-6);
 }
 .busca-vazio {
-  padding: var(--space-6) 0;
+  padding: var(--l-space-6) 0;
 }
 
 // Paginacao: cartao plano na largura da tabela. "Por pagina" a esquerda, controles a direita;
@@ -94,13 +94,13 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-5) var(--space-6);
+  gap: var(--l-space-4) var(--l-space-6);
+  padding: var(--l-space-5) var(--l-space-6);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
 }
 .paginacao-por {
-  gap: var(--space-2);
+  gap: var(--l-space-2);
 }
 .paginacao-por select {
   width: auto;
@@ -109,7 +109,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
+  gap: var(--l-space-3) var(--l-space-4);
   margin-left: auto;
 }
 .paginacao-texto {
@@ -133,11 +133,11 @@
 .vazio {
   display: grid;
   justify-items: start;
-  gap: var(--space-4);
+  gap: var(--l-space-4);
   max-width: 32rem;
-  padding: var(--space-8);
+  padding: var(--l-space-8);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   p {
     margin: 0;
     color: var(--text-secondary);
@@ -149,9 +149,9 @@
   border-collapse: separate;
   border-spacing: 0;
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   caption {
-    padding: 0 0 var(--space-3) var(--space-1);
+    padding: 0 0 var(--l-space-3) var(--space-1);
     caption-side: top;
     text-align: left;
     color: var(--text-secondary);
@@ -159,7 +159,7 @@
   }
   th,
   td {
-    padding: var(--space-5) var(--space-6);
+    padding: var(--l-space-5) var(--l-space-6);
     text-align: left;
     vertical-align: middle;
   }
@@ -181,7 +181,7 @@
 .pessoa {
   display: flex;
   align-items: center;
-  gap: var(--space-4);
+  gap: var(--l-space-4);
   min-width: 0;
 }
 .tabela-num {
@@ -217,7 +217,7 @@
       clip-path: inset(50%);
     }
     tbody tr {
-      padding: var(--space-6);
+      padding: var(--l-space-6);
     }
     tbody tr > * {
       border-top: 0;
@@ -226,12 +226,12 @@
       border-top: 1px solid var(--cream-200);
     }
     tbody th {
-      padding: 0 0 var(--space-3);
+      padding: 0 0 var(--l-space-3);
     }
     tbody td {
       display: grid;
       grid-template-columns: 6.5rem minmax(0, 1fr);
-      gap: var(--space-3);
+      gap: var(--l-space-3);
       align-items: center;
       min-width: 0;
       padding: var(--space-1) 0;
@@ -247,7 +247,7 @@
     }
   }
   .vazio {
-    padding: var(--space-6);
+    padding: var(--l-space-6);
   }
   .paginacao {
     flex-direction: column;

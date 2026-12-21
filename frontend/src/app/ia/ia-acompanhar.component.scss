@@ -6,12 +6,12 @@
 .ia-acomp {
   display: grid;
   justify-items: start;
-  gap: var(--space-5);
-  padding: var(--space-8);
+  gap: var(--l-space-5);
+  padding: var(--l-space-8);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   @media (max-width: 40rem) {
-    padding: var(--space-6);
+    padding: var(--l-space-6);
   }
   h2,
   p {
@@ -20,7 +20,7 @@
 }
 .ia-acomp-status {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   width: 100%;
   &:empty {
     display: none;
@@ -35,7 +35,7 @@
 }
 .ia-acomp-avisos {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -43,5 +43,5 @@
 .ia-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--l-space-4);
 }

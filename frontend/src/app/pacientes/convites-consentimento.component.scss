@@ -5,9 +5,9 @@
 .convites {
   display: grid;
   justify-items: start;
-  gap: var(--space-5);
+  gap: var(--l-space-5);
   width: 100%;
-  padding-top: var(--space-6);
+  padding-top: var(--l-space-6);
   border-top: 1px solid var(--cream-200);
   h3,
   p {
@@ -37,18 +37,18 @@
 .convites-enviar {
   display: grid;
   justify-items: start;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
 }
 .convites-link,
 .convites-confirma {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--l-space-4);
   width: 100%;
-  padding: var(--space-6);
+  padding: var(--l-space-6);
   background: var(--cream-200);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   &:focus-visible {
-    outline: 2px solid var(--ink-900);
+    outline: 2px solid var(--l-ink-900);
     outline-offset: 4px;
   }
   p {
@@ -64,30 +64,30 @@
 .convites-link-linha {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   input {
     flex: 1 1 14rem;
     min-width: 0;
     min-height: var(--size-control);
-    padding: 0 var(--space-6);
+    padding: 0 var(--l-space-6);
     font: inherit;
     color: var(--text-primary);
     background: var(--white);
-    border: 1.5px solid var(--ink-700);
+    border: 1.5px solid var(--l-ink-700);
     border-radius: var(--radius-pill);
   }
 }
 .convites-lista {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
   li {
     display: grid;
-    gap: var(--space-3);
-    padding-top: var(--space-3);
+    gap: var(--l-space-3);
+    padding-top: var(--l-space-3);
     border-top: 1px solid var(--cream-200);
   }
   time {
@@ -98,7 +98,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-5);
+  gap: var(--l-space-3) var(--l-space-5);
 }
 .convites-datas {
   flex: 1 1 12rem;
@@ -107,7 +107,7 @@
 .convites-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
 }
 
 // Escala do manual de marca: datas e dica em legenda 14px.

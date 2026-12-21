@@ -92,7 +92,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     .acesso-sigilo {
       display: grid;
       align-items: center;
-      padding: var(--space-9) var(--space-8);
+      padding: var(--space-9) var(--l-space-8);
       color: var(--cream-100);
       background: var(--bg-sidebar);
       border-radius: var(--radius-panel);
@@ -105,7 +105,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     }
     dl {
       display: grid;
-      gap: var(--space-8);
+      gap: var(--l-space-8);
       margin: 0;
     }
     .chip {
@@ -114,7 +114,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
       place-items: center;
       width: var(--size-icon-chip);
       height: var(--size-icon-chip);
-      color: var(--ink-900);
+      color: var(--l-ink-900);
       border-radius: 50%;
     }
     .chip-acento {
@@ -127,7 +127,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
       background: var(--yellow-300);
     }
     .sigilo-link {
-      margin: var(--space-8) 0 0;
+      margin: var(--l-space-8) 0 0;
     }
     .sigilo-link a {
       color: var(--ink-300);
@@ -139,11 +139,11 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     dt {
       display: flex;
       align-items: center;
-      gap: var(--space-5);
+      gap: var(--l-space-5);
       font-weight: var(--fw-medium);
     }
     dd {
-      margin: var(--space-1) 0 0 calc(var(--size-icon-chip) + var(--space-5));
+      margin: var(--space-1) 0 0 calc(var(--size-icon-chip) + var(--l-space-5));
       color: var(--ink-300);
     }
     @media (min-width: 60rem) {
@@ -160,7 +160,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     }
     @media (max-width: 30rem) {
       :host {
-        padding: var(--space-5);
+        padding: var(--l-space-5);
       }
     }
   `,

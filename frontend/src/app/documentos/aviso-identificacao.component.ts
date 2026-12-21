@@ -30,10 +30,10 @@ import { ButtonComponent } from '../ui/button.component';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: var(--space-3) var(--space-5);
-      padding: var(--space-4) var(--space-5);
+      gap: var(--l-space-3) var(--l-space-5);
+      padding: var(--l-space-4) var(--l-space-5);
       background: var(--yellow-300);
-      border-radius: var(--radius-card);
+      border-radius: var(--l-radius-card);
       line-height: var(--lh-body);
     }
     lucide-icon {

@@ -6,12 +6,12 @@
 .consentimento {
   display: grid;
   justify-items: start;
-  gap: var(--space-5);
-  padding: var(--space-8);
+  gap: var(--l-space-5);
+  padding: var(--l-space-8);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   @media (max-width: 40rem) {
-    padding: var(--space-6);
+    padding: var(--l-space-6);
   }
   h2,
   h3 {
@@ -25,15 +25,15 @@
   max-width: 100%;
 }
 .consentimento > h3 {
-  margin-top: var(--space-3);
+  margin-top: var(--l-space-3);
 }
 .consentimento-estado {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   &:focus-visible {
-    outline: 2px solid var(--ink-900);
+    outline: 2px solid var(--l-ink-900);
     outline-offset: 4px;
   }
 }
@@ -58,11 +58,11 @@
 }
 .consentimento-confirma {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--l-space-4);
   width: 100%;
-  padding: var(--space-6);
+  padding: var(--l-space-6);
   background: var(--cream-200);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
 }
 .consentimento-confirma-titulo {
   font-weight: var(--fw-medium);
@@ -70,11 +70,11 @@
 .consentimento-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
 }
 .consentimento-historico {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   width: 100%;
   margin: 0;
   padding: 0;
@@ -83,8 +83,8 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-2) var(--space-5);
-    padding-top: var(--space-3);
+    gap: var(--l-space-2) var(--l-space-5);
+    padding-top: var(--l-space-3);
     border-top: 1px solid var(--cream-200);
   }
   time {

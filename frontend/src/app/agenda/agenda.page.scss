@@ -1,6 +1,6 @@
 .agenda {
   display: grid;
-  gap: var(--space-8);
+  gap: var(--l-space-8);
   max-width: 1440px;
   margin: 0 auto;
 }
@@ -15,14 +15,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-5);
+  gap: var(--l-space-5);
 }
 
 .cabecalho {
   align-items: end;
 }
 .sobretitulo {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--l-space-2);
   color: var(--text-secondary);
   font-size: var(--fs-meta);
   font-weight: var(--fw-semibold);
@@ -34,9 +34,9 @@
   color: var(--text-secondary);
 }
 .painel {
-  padding: var(--space-7);
+  padding: var(--l-space-7);
   background: var(--surface-day);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
 }
 .google h2,
 .controles-semana h2,
@@ -52,8 +52,8 @@
 select,
 input {
   min-height: var(--size-control);
-  padding: 0 var(--space-4);
-  border: 1px solid var(--border-input);
+  padding: 0 var(--l-space-4);
+  border: 1px solid var(--l-border-input);
   border-radius: var(--radius-chip);
   background: var(--surface-day);
   color: var(--text-primary);
@@ -63,10 +63,10 @@ input {
 .erro-geral {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--l-space-3);
   margin: 0;
-  padding: var(--space-5) var(--space-6);
-  border-radius: var(--radius-card);
+  padding: var(--l-space-5) var(--l-space-6);
+  border-radius: var(--l-radius-card);
 }
 .aviso {
   background: var(--olive-300);
@@ -76,7 +76,7 @@ input {
 }
 .formulario {
   display: grid;
-  gap: var(--space-6);
+  gap: var(--l-space-6);
 }
 .fechar {
   width: var(--size-control);
@@ -90,12 +90,12 @@ input {
 .campos {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-6);
+  gap: var(--l-space-6);
 }
 .campo {
   display: grid;
   align-content: start;
-  gap: var(--space-2);
+  gap: var(--l-space-2);
 }
 .campo label {
   font-weight: var(--fw-medium);
@@ -113,20 +113,20 @@ input {
 }
 .acoes-form {
   justify-content: start;
-  margin-top: var(--space-6);
+  margin-top: var(--l-space-6);
 }
 .controles-semana {
-  padding: 0 var(--space-2);
+  padding: 0 var(--l-space-2);
 }
 .navegacao-semana {
   display: flex;
-  gap: var(--space-2);
+  gap: var(--l-space-2);
 }
 .navegacao-semana button,
 .acoes-cartao button,
 .confirmacao-cartao button {
   min-height: 36px;
-  padding: 0 var(--space-5);
+  padding: 0 var(--l-space-5);
   border: 1px solid var(--cream-300);
   border-radius: var(--radius-chip);
   background: var(--surface-day);
@@ -148,19 +148,19 @@ input {
 }
 .dia {
   min-height: 220px;
-  padding: var(--space-4);
+  padding: var(--l-space-4);
   border: 1px solid var(--cream-300);
-  border-radius: var(--radius-card);
+  border-radius: var(--l-radius-card);
   background: var(--surface-day);
 }
 .dia-hoje {
-  border-color: var(--ink-900);
+  border-color: var(--l-ink-900);
 }
 .dia-cabecalho {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: var(--space-4);
+  margin-bottom: var(--l-space-4);
   text-transform: capitalize;
 }
 .dia-cabecalho time {
@@ -178,9 +178,9 @@ input {
 }
 .compromisso {
   display: grid;
-  gap: var(--space-2);
-  margin-bottom: var(--space-3);
-  padding: var(--space-4);
+  gap: var(--l-space-2);
+  margin-bottom: var(--l-space-3);
+  padding: var(--l-space-4);
   border-radius: var(--radius-chip);
   background: var(--surface-event);
   overflow-wrap: anywhere;
@@ -198,22 +198,22 @@ input {
 .acoes-cartao {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: var(--l-space-2);
 }
 .acoes-cartao button,
 .confirmacao-cartao button {
   min-height: 30px;
-  padding: 0 var(--space-3);
+  padding: 0 var(--l-space-3);
   font-size: var(--fs-meta);
 }
 .confirmacao-cartao {
   display: grid;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
+  gap: var(--l-space-2);
+  padding-top: var(--l-space-2);
 }
 .estado-lista {
-  padding: var(--space-8);
-  border-radius: var(--radius-card);
+  padding: var(--l-space-8);
+  border-radius: var(--l-radius-card);
   background: var(--surface-day);
 }
 .erro-lista {

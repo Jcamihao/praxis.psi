@@ -15,6 +15,15 @@ Para cada feature: status do back, rotas disponíveis (método, caminho, corpo, 
 
 ---
 
+## 00. Migração para o design system Praxis v4 (todas as telas)
+**Status do back:** nada a fazer no back. É mudança só de front, pedida pelo dono em 2026-12-21.
+**Fonte de verdade:** `docs/DESIGN-SYSTEM-PRAXIS-V4.md` (resumo, diferenças e tokens) e o arquivo `Praxis Brandbook v4.dc.html` (seções 15, 19 e 20). O contexto fixo acima passa a ser este novo sistema; o "intelly" e a paleta híbrida antigos ficam superados.
+**O que muda em toda tela:** botão primário em pílula azul com texto preto; cartões com raio 20 px, sem sombra e sem borda; campos de 52 px com rótulo em negrito acima e raio 12; status por forma de ponto mais texto; erro sem vermelho; escrita conforme o tom de voz do manual; novos tokens em `frontend/src/styles/tokens.scss`.
+**Navegação:** DECISÃO PENDENTE do dono (menu lateral atual de 196 px ou pílula no topo preto do sistema geral). Não mudar antes de ele decidir.
+**Mantém:** Lucide e fontes hospedados no app (sem CDN nem Google Fonts); nada de dado do paciente em título de página; container até 96 rem e leitura até 72 rem.
+
+---
+
 ## 80. Passaporte do Paciente
 **Status do back:** NÃO feito. Contrato de rotas ainda não definido (será preenchido aqui quando o spec fechar).
 **Telas previstas (rascunho de intenção, sujeito ao contrato):**

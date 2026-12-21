@@ -52,11 +52,11 @@ Unit: transporte (200, 400/401/403 fatal, 429/5xx/rede/timeout transiente, UA e 
 ## Front (não é desta fase; vai para docs/PROMPT-TELAS.md)
 Tela ADMIN "E-mails" (lista mascarada com estado, "Enviar e-mail de teste", "Reenviar pendentes") com o design system v4. Contrato acima.
 
-## Decisões abertas do dono
-1. Remetente: reutilizar `no-reply@praxishq.com.br` do rh (domínio raiz já verificado no Resend?) em vez de um subdomínio `envio.`. **Recomendado: reutilizar**, se já está verificado. Dono confirma.
-2. Chave do Resend: a mesma do rh ou uma separada para o psi? **Recomendado: chave própria** (revogação independente). A chave nunca passa por chat nem por arquivo do repo.
-3. Ver mensagens: só ADMIN da clínica (como no rh). Confirmar.
-4. E-mail para paciente (links de termo, passaporte): fora do M1; decisão de produto depois.
+## Decisões do dono (2026-12-21)
+1. Remetente: reutiliza o do praxis.rh (`no-reply@praxishq.com.br`, nome de exibição "praxis.psi"). Sem subdomínio `envio.`.
+2. Chave do Resend: reutiliza a MESMA do praxis.rh (valor em `PRAXIS_RESEND_API_KEY` no `.env` do servidor, que o dono preenche; nunca em chat, commit ou documento; o agente não lê nem copia o valor).
+3. A fila (outbox) do rh é reaproveitada no desenho. Ver mensagens, reenviar e teste: só ADMIN da clínica.
+4. E-mail para paciente: fora do M1 (decisão de produto depois).
 
 ## Fora do escopo
 Consumidores (24, 47, 48, 65), e-mail para paciente, cron de reenvio (fica o botão), webhooks de entrega/bounce do Resend, templates por clínica.

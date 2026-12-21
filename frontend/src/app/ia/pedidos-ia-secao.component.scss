@@ -6,35 +6,39 @@
 .pedidos {
   display: grid;
   justify-items: start;
-  gap: var(--l-space-5);
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--l-space-6);
-  }
-  h2,
-  p {
+  gap: var(--space-4);
+  h2 {
     margin: 0;
+    font-size: var(--psi-card-title-size);
   }
-}
-.pedidos-falha {
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0;
+  app-card,
+  app-error-state {
+    width: 100%;
+  }
 }
 .pedidos-lista {
   display: grid;
-  gap: var(--l-space-3);
-  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
   li {
     display: grid;
-    gap: var(--l-space-2);
-    padding-top: var(--l-space-3);
-    border-top: 1px solid var(--cream-200);
+    gap: var(--space-2);
+    padding: var(--space-3) 0;
+    border-top: 1px solid var(--border-row);
+  }
+  li:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+  li:last-child {
+    padding-bottom: 0;
+  }
+  a {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    min-height: var(--touch-min);
   }
   time {
     font-variant-numeric: tabular-nums;
@@ -44,11 +48,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--l-space-2) var(--l-space-5);
-  color: var(--text-secondary);
+  gap: var(--space-2) var(--space-4);
+  color: var(--text-2);
 }
 
 // Escala do manual de marca: data do pedido em legenda 14px.
 .pedidos-meta {
-  font-size: var(--fs-legenda);
+  font-size: var(--psi-caption-size);
 }

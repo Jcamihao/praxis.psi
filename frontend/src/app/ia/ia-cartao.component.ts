@@ -1,19 +1,32 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Lock } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
 import { ConsentimentoService, EstadoConsentimento } from '../pacientes/consentimento.service';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { IaService, UsoIa } from './ia.service';
 
 // Cartao "Gerar com IA" da nota bruta. Duas chamadas em sequencia (uso da IA, depois o
 // consentimento do paciente); a pagina de leitura so o cria depois de carregar o documento.
 @Component({
   selector: 'app-ia-cartao',
-  imports: [RouterLink, ButtonComponent],
+  imports: [
+    RouterLink,
+    ButtonComponent,
+    CardComponent,
+    ErrorStateComponent,
+    IconComponent,
+    NoticeComponent,
+  ],
   templateUrl: './ia-cartao.component.html',
   styleUrl: './ia-cartao.component.scss',
 })
 export class IaCartaoComponent implements OnInit {
+  readonly icones = { Lock };
   readonly pacienteId = input.required<string>();
   readonly docId = input.required<string>();
   private readonly ia = inject(IaService);

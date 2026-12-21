@@ -9,16 +9,13 @@ import {
   signal,
 } from '@angular/core';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import {
-  ArrowLeft,
-  CircleAlert,
-  CircleCheck,
-  LucideAngularModule,
-  TriangleAlert,
-} from 'lucide-angular';
+import { ArrowLeft } from 'lucide-angular';
 import { mensagemHttp } from '../core/formulario';
 import { ROTULO_TIPO } from '../documentos/documentos.service';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import {
   AVISO_PREVIA,
   IaService,
@@ -47,9 +44,11 @@ type Passo = 'config' | 'previa' | 'acompanhar';
 @Component({
   selector: 'app-ia-gerar-page',
   imports: [
-    LucideAngularModule,
     RouterLink,
     ButtonComponent,
+    CardComponent,
+    IconComponent,
+    NoticeComponent,
     IaTermosComponent,
     IaAcompanharComponent,
   ],
@@ -57,7 +56,7 @@ type Passo = 'config' | 'previa' | 'acompanhar';
   styleUrl: './ia-gerar.page.scss',
 })
 export class IaGerarPage implements OnDestroy {
-  readonly icones = { ArrowLeft, CircleAlert, CircleCheck, TriangleAlert };
+  readonly icones = { ArrowLeft };
   private readonly ia = inject(IaService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);

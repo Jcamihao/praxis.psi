@@ -1,6 +1,7 @@
 import { Component, input, output, signal } from '@angular/core';
-import { CircleAlert, LucideAngularModule, X } from 'lucide-angular';
+import { X } from 'lucide-angular';
 import { ButtonComponent } from '../ui/button.component';
+import { FieldComponent } from '../ui/field.component';
 import { IconButtonComponent } from '../ui/icon-button.component';
 import { LIMITE_TERMOS, TAMANHO_TERMO } from './ia.service';
 
@@ -8,12 +9,13 @@ import { LIMITE_TERMOS, TAMANHO_TERMO } from './ia.service';
 // so na memoria de quem usa o componente; aqui mora so o campo de digitar e a validacao.
 @Component({
   selector: 'app-ia-termos',
-  imports: [LucideAngularModule, ButtonComponent, IconButtonComponent],
+  imports: [FieldComponent, ButtonComponent, IconButtonComponent],
   templateUrl: './ia-termos.component.html',
   styleUrl: './ia-termos.component.scss',
 })
 export class IaTermosComponent {
-  readonly icones = { CircleAlert, X };
+  readonly icones = { X };
+  readonly dica = `Nome de familiar, escola, empresa ou outro detalhe que identifica alguém. Até ${LIMITE_TERMOS} termos de ${TAMANHO_TERMO} caracteres.`;
   readonly termos = input.required<string[]>();
   readonly podeRemover = input(true);
   readonly rotuloAdicionar = input('Adicionar termo');

@@ -4,50 +4,50 @@
 .documento {
   display: grid;
   justify-items: start;
-  gap: var(--l-space-3);
+  gap: var(--space-3);
 }
 .documento-voltar {
   display: inline-flex;
   align-items: center;
-  gap: var(--l-space-2);
-  color: var(--text-secondary);
-  font-size: var(--fs-day);
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  font-size: var(--psi-caption-size);
+  color: var(--text-2);
 }
 .documento h1 {
-  margin-bottom: var(--l-space-3);
+  margin-bottom: var(--space-3);
 }
-.documento-paciente {
+.documento-paciente,
+.documento-carregando {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
 .documento-cartao {
   width: 100%;
-  max-width: 72rem;
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--l-space-6);
+  max-width: var(--psi-reading-max);
+}
+.documento-secao {
+  display: grid;
+  gap: var(--space-5);
+  app-notice {
+    width: 100%;
   }
 }
 .documento-lead {
-  margin: 0 0 var(--l-space-7);
-  color: var(--text-secondary);
-}
-
-.documento-carregando {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
+}
+.aviso-regiao:empty {
+  display: none;
 }
 .documento-falha {
-  flex-wrap: wrap;
-  align-items: center;
+  display: grid;
+  justify-items: start;
+  gap: var(--space-3);
+  width: 100%;
   max-width: 32rem;
-  p {
-    margin: 0;
-  }
 }
-.documento-corrige {
-  margin: 0 0 var(--l-space-5);
-  font-weight: var(--fw-medium);
+// Leitura longa: o texto da nota usa o corpo de 18px do produto.
+textarea {
+  font-size: var(--psi-body-size);
 }

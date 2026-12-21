@@ -3,7 +3,7 @@ import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ArrowLeft, ChevronDown, CircleAlert, LucideAngularModule } from 'lucide-angular';
+import { ArrowLeft, ChevronDown } from 'lucide-angular';
 import { detectarDados } from '../core/dados-identificaveis';
 import {
   conteudoMaximo,
@@ -18,6 +18,11 @@ import { AvisoDetalhe } from '../pacientes/paciente-form.page';
 import { dataBr } from '../pacientes/pacientes.page';
 import { PacientesService } from '../pacientes/pacientes.service';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { AvisoIdentificacaoComponent } from './aviso-identificacao.component';
 import {
   DocumentosService,
@@ -45,16 +50,20 @@ interface Original {
   selector: 'app-documento-novo-page',
   imports: [
     ReactiveFormsModule,
-    LucideAngularModule,
     RouterLink,
     ButtonComponent,
+    CardComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    IconComponent,
+    NoticeComponent,
     AvisoIdentificacaoComponent,
   ],
   templateUrl: './documento-novo.page.html',
   styleUrl: './documento-novo.page.scss',
 })
 export class DocumentoNovoPage implements OnDestroy {
-  readonly icones = { ArrowLeft, ChevronDown, CircleAlert };
+  readonly icones = { ArrowLeft, ChevronDown };
   private readonly servico = inject(DocumentosService);
   private readonly pacientes = inject(PacientesService);
   private readonly router = inject(Router);

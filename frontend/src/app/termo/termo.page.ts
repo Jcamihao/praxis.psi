@@ -11,8 +11,8 @@ import {
 } from '@angular/core';
 import { Meta, Title } from '@angular/platform-browser';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { CircleAlert, LucideAngularModule } from 'lucide-angular';
 import { ButtonComponent } from '../ui/button.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { WordmarkComponent } from '../ui/wordmark.component';
 import { TermoPublico, TermoService } from './termo.service';
 
@@ -25,12 +25,11 @@ const TITULO = 'Termo de consentimento';
 // storage ou analytics. Link invalido, expirado, cancelado ou usado = a MESMA tela generica.
 @Component({
   selector: 'app-termo-page',
-  imports: [LucideAngularModule, ButtonComponent, RouterLink, WordmarkComponent],
+  imports: [ButtonComponent, NoticeComponent, RouterLink, WordmarkComponent],
   templateUrl: './termo.page.html',
   styleUrl: './termo.page.scss',
 })
 export class TermoPage implements OnInit {
-  readonly icones = { CircleAlert };
   private readonly servico = inject(TermoService);
   private readonly rota = inject(ActivatedRoute);
   private readonly meta = inject(Meta);

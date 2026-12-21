@@ -93,7 +93,7 @@ describe('ShellComponent', () => {
     expect(el().querySelector('#conta-menu')).toBeNull();
   });
 
-  it('menu lateral e preto, de 240px, sem gradiente', () => {
+  it('menu lateral e preto, de 232,8px, sem gradiente', () => {
     const lateral = el().querySelector('header') as HTMLElement;
     const estilo = getComputedStyle(lateral);
     expect(estilo.backgroundColor).toBe('rgb(11, 11, 12)');

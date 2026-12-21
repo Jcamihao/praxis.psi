@@ -27,6 +27,7 @@ model Clinica {
   nome       String
   createdAt  DateTime    @default(now())
   psicologos Psicologo[]
+  mensagensEmail MensagemEmail[]
 }
 
 model Psicologo {
@@ -304,4 +305,31 @@ model PedidoTransferencia {
   concluidoEm   DateTime?
 
   @@index([clinicaId, destinoId])
+}
+
+// Outbox de e-mail transacional (mensageria M1). Destinatario, assunto e corpo CIFRADOS por clinica
+// (AAD aadDe('MensagemEmail', coluna, id, clinicaId)); a API so expoe a mascara. Conteudo imutavel:
+// praxis_app so atualiza a maquina de estados. Sem DELETE para o app (historico). RLS FORCE por clinica.
+// Dedupe (clinicaId, origem, referenciaId, diaChave): indice unico parcial na migration.
+model MensagemEmail {
+  id                  String    @id @default(uuid())
+  clinicaId           String
+  clinica             Clinica   @relation(fields: [clinicaId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  origem              String
+  referenciaId        String?
+  diaChave            String?   @db.VarChar(10)
+  destinatarioCifrado String
+  destinatarioMascara String
+  assuntoCifrado      String
+  corpoCifrado        String
+  estado              String    @default("FILA")
+  tentativas          Int       @default(0)
+  ultimoErro          String?
+  enviadoEm           DateTime?
+  criadoEm            DateTime  @default(now())
+  atualizadoEm        DateTime  @updatedAt
+
+  @@unique([id, clinicaId])
+  @@index([clinicaId, estado])
+  @@index([clinicaId, criadoEm])
 }

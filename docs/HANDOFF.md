@@ -74,6 +74,8 @@ Ideias aproveitadas do RecFlow, adaptadas à psicologia, SEM copiar código nem 
 
 **Regra nova de trabalho (dono, 2026-12-21): o agente NÃO faz front.** Faz só o back. Tudo que precisar de tela, página, rota de front ou botão, e todo back que precise de front, vai para `docs/PROMPT-TELAS.md` (um bloco por feature, atualizado a cada task com efeito no front). O dono envia esse prompt ao Claude Design. Ao fechar uma task de back, conferir se o PROMPT-TELAS precisa de atualização.
 
+**Design system (2026-12-21):** o padrão do app agora é o Manual de marca Praxis v4, resumido em `docs/DESIGN-SYSTEM-PRAXIS-V4.md` (item 87 de FEATURES). Substitui `docs/DESIGN-SYSTEM.md` e a paleta híbrida. Botão, raio do cartão e campo alinham ao sistema geral; navegação (menu lateral x pílula no topo) PENDENTE do dono. Migração do front é com o Claude Design.
+
 **Estado:** nenhuma das features 80-86 começada; spec do 80 é o próximo passo. Branch de trabalho: nenhuma aberta (`develop`).
 
 ## 1. O que é o produto

@@ -8,6 +8,7 @@ import { DocumentosModule } from './documentos/documentos.module';
 import { EquipeModule } from './equipe/equipe.module';
 import { GeracaoIaModule } from './geracao-ia/geracao-ia.module';
 import { IaModule } from './ia/ia.module';
+import { MensageriaModule } from './mensageria/mensageria.module';
 import { LimiteTentativasModule } from './limite-tentativas/limite-tentativas.module';
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -31,6 +32,7 @@ import { AgendaGoogleModule } from './agenda-google/agenda-google.module';
     GeracaoIaModule,
     TransferenciasModule,
     AgendaGoogleModule,
+    MensageriaModule,
   ],
   controllers: [SaudeController],
 })

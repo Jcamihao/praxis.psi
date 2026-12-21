@@ -141,3 +141,21 @@ describe('AuditoriaService: exportacao do paciente', () => {
     });
   });
 });
+
+describe('AuditoriaService: mensageria', () => {
+  it('REENVIOU e LISTOU em MensagemEmail sao validos, sem recursoId', async () => {
+    const { create, tx, service } = montar();
+    await service.registrar(tx, user, 'REENVIOU', 'MensagemEmail');
+    await service.registrar(tx, user, 'LISTOU', 'MensagemEmail');
+    expect(create).toHaveBeenNthCalledWith(1, {
+      data: {
+        clinicaId: user.clinicaId,
+        psicologoId: user.psicologoId,
+        acao: 'REENVIOU',
+        recurso: 'MensagemEmail',
+        recursoId: null,
+      },
+    });
+    expect(create).toHaveBeenCalledTimes(2);
+  });
+});

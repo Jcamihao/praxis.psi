@@ -1,4 +1,5 @@
 import { retencaoRascunhoDias } from './comum/retencao';
+import { validarEnvMensageria } from './mensageria/env-mensageria';
 
 // Cada modulo futuro valida a propria env (chave mestra, JWT). Aqui o banco e a retencao de rascunho.
 export function validarEnv(env: NodeJS.ProcessEnv = process.env): void {
@@ -7,4 +8,5 @@ export function validarEnv(env: NodeJS.ProcessEnv = process.env): void {
   }
   // Lanca com mensagem sem o valor; sem a variavel, vale o padrao.
   retencaoRascunhoDias(env);
+  validarEnvMensageria(env);
 }

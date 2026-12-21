@@ -41,6 +41,7 @@ export const ACOES = [
   'CANCELOU_COMPROMISSO',
   'MARCOU_COMPROMISSO',
   'ALTEROU_ESTADO_COMPROMISSO',
+  'REENVIOU',
 ] as const;
 export const RECURSOS = [
   'Paciente',
@@ -53,6 +54,7 @@ export const RECURSOS = [
   'PedidoTransferencia',
   'IntegracaoGoogle',
   'Compromisso',
+  'MensagemEmail',
 ] as const;
 export type AcaoAuditoria = (typeof ACOES)[number];
 export type RecursoAuditado = (typeof RECURSOS)[number];

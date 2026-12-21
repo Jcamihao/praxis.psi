@@ -153,4 +153,5 @@ Só as IDEIAS foram aproveitadas, adaptadas à psicologia; nenhum código ou tex
 - [ ] 83. [M] Escalas clínicas (PHQ-9, GAD-7 etc.) com gráfico de evolução (licença de cada escala a conferir antes)
 - [ ] 84. [B] Documentos em PDF para imprimir e ASSINAR À MÃO (declaração de comparecimento, relatório, encaminhamento, orientações); absorve os itens 30 e 38
 - [ ] 85. [M] Áudio e transcrição da sessão (é o item 37; exige consentimento específico de gravação, áudio apagado ao fim da transcrição, plano B de até 48 h se falhar)
+- [ ] 87. [F] Migração do front para o design system Praxis v4 (decisão do dono, 2026-12-21; feita pelo Claude Design a partir do bloco 00 de `docs/PROMPT-TELAS.md`; o agente de código não faz). Navegação pendente
 - [ ] 86. [processo] Assinatura eletrônica simples nos documentos: SÓ depois de um plano explicado ao dono (ele quer entender); apoia-se na aprovação humana (item 15) e na trilha de auditoria (item 11). Certificado ICP-Brasil fica como evolução futura; confirmar antes se o CFP exige ou oferece certificado

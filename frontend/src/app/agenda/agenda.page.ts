@@ -4,7 +4,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { forkJoin } from 'rxjs';
-import { CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
+import { X } from 'lucide-angular';
+import type { StatusShape } from '../ui/status-dot.component';
 import {
   AgendaService,
   Compromisso,
@@ -14,6 +15,12 @@ import {
 } from './agenda.service';
 import { Paciente, PacientesService } from '../pacientes/pacientes.service';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconButtonComponent } from '../ui/icon-button.component';
+import { NoticeComponent } from '../ui/notice.component';
+import { StatusDotComponent } from '../ui/status-dot.component';
 
 interface DiaSemana {
   data: Date;
@@ -22,6 +29,13 @@ interface DiaSemana {
   hoje: boolean;
   compromissos: Compromisso[];
 }
+
+const FORMAS_ESTADO: Record<Compromisso['estado'], StatusShape> = {
+  AGENDADO: 'ring',
+  CANCELADO: 'dash',
+  REALIZADO: 'filled',
+  FALTOU: 'square-outline',
+};
 
 const NOMES_DIAS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'];
 const HORA = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -59,12 +73,21 @@ function ocorreNoDia(compromisso: Compromisso, data: Date): boolean {
 
 @Component({
   selector: 'app-agenda-page',
-  imports: [ReactiveFormsModule, LucideAngularModule, ButtonComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    CardComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    IconButtonComponent,
+    NoticeComponent,
+    StatusDotComponent,
+  ],
   templateUrl: './agenda.page.html',
   styleUrl: './agenda.page.scss',
 })
 export class AgendaPage {
-  readonly icones = { CircleAlert, CircleCheck };
+  readonly icones = { X };
   private readonly agenda = inject(AgendaService);
   private readonly pacientesApi = inject(PacientesService);
   private readonly route = inject(ActivatedRoute);
@@ -172,6 +195,11 @@ export class AgendaPage {
       REALIZADO: 'Realizado',
       FALTOU: 'Faltou',
     }[estado];
+  }
+
+  // Status por forma (brandbook): anel = esperando, preto = pronto, quadrado vazado = problema, traco = cancelado.
+  formaEstado(estado: Compromisso['estado']): StatusShape {
+    return FORMAS_ESTADO[estado];
   }
 
   rotuloSincronizacao(estado: Compromisso['sincronizacao']): string {

@@ -1,13 +1,13 @@
 import { Component, input } from '@angular/core';
 import { LucideAngularModule, LucideIconData } from 'lucide-angular';
 
-// NavItem do menu lateral preto (brandbook, secao 15): icone 19px + rotulo 14px projetado como conteudo
+// NavItem do menu lateral preto (brandbook, secao 15): icone 23px + rotulo 17px (proporcional ao menu de 240px) projetado como conteudo
 // (o lint de a11y enxerga o texto). Vai no proprio <a> (com routerLink) ou num <button>. O estado ativo vem
 // de aria-current="page" (routerLinkActive + ariaCurrentWhenActive): azul com barra de 2px a esquerda.
 @Component({
   selector: 'a[app-nav-item], button[app-nav-item]',
   imports: [LucideAngularModule],
-  template: `<lucide-icon [img]="icon()" [size]="19" [strokeWidth]="2" /><span
+  template: `<lucide-icon [img]="icon()" [size]="23" [strokeWidth]="2" /><span
       ><ng-content
     /></span>`,
   styles: `
@@ -17,10 +17,10 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       align-items: center;
       gap: var(--space-3);
       width: 100%;
-      min-height: 32px;
-      padding: 0 0 0 var(--space-3);
+      min-height: 40px;
+      padding: 0 0 0 var(--space-4);
       font: inherit;
-      font-size: var(--type-ui-sm);
+      font-size: var(--type-ui-lg);
       font-weight: 400;
       color: var(--text-on-inverse);
       text-align: left;
@@ -41,8 +41,8 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
     :host([aria-current='page'])::before {
       content: '';
       position: absolute;
-      top: 6px;
-      bottom: 6px;
+      top: 8px;
+      bottom: 8px;
       left: 0;
       width: 2px;
       border-radius: 1px;

@@ -227,13 +227,13 @@ import { WordmarkComponent } from '../ui/wordmark.component';
       gap: var(--space-7);
       height: 100vh;
       height: 100dvh;
-      padding: 22px;
+      padding: 26px;
       color: var(--text-on-inverse);
       background: var(--bg-inverse);
       border-radius: 0 18px 18px 0;
     }
     .logo {
-      font-size: 26px;
+      font-size: 32px;
       line-height: 1;
       color: inherit;
       text-decoration: none;
@@ -250,7 +250,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
     }
     nav {
       display: grid;
-      gap: 14px;
+      gap: 18px;
     }
     .conta {
       position: relative;
@@ -280,13 +280,13 @@ import { WordmarkComponent } from '../ui/wordmark.component';
       min-width: 0;
     }
     .quem-nome {
-      font-size: var(--type-ui-sm);
+      font-size: var(--type-ui);
       font-weight: 500;
       overflow-wrap: anywhere;
     }
     .quem-clinica {
       color: var(--text-on-inverse-3);
-      font-size: var(--type-label);
+      font-size: var(--type-ui-sm);
       overflow-wrap: anywhere;
     }
     .conta-seta {

@@ -1,75 +1,88 @@
-// Tela de tarefa (modo Operate): tabela legivel e formulario ao lado, cartoes planos creme-50
-// sem borda nem sombra. As colunas dependem da largura do conteudo (a sidebar ja ocupa 256px),
-// por isso container query em vez de media query.
+// Tela de equipe (brandbook, "Navegacao e listas" e "Campos"): tabela em cartao branco com divisor
+// fino e hover, formulario em cartao ao lado. Container query: o menu lateral ja ocupa parte da largura.
 :host {
   display: block;
   container-type: inline-size;
 }
 .equipe {
   display: grid;
-  gap: var(--space-9) var(--l-space-8);
+  gap: var(--space-6);
+}
+.equipe-topo {
+  display: grid;
+  gap: var(--space-2);
+  h1 {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
 }
 .equipe-lead {
   max-width: 62ch;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
 
 // Rede de seguranca para dado patologico (e-mail enorme): rola so a lista, nunca a pagina.
 .equipe-lista {
+  display: grid;
+  gap: var(--space-4);
   overflow-x: auto;
 }
 .equipe-carregando {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
-.equipe-falha {
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  p {
-    margin: 0;
+.aviso-regiao {
+  display: grid;
+  gap: var(--space-3);
+  &:empty {
+    display: none;
   }
 }
 
+.tabela-cartao {
+  padding: var(--space-1) var(--space-5);
+}
 .tabela {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
+  border-collapse: collapse;
   caption {
-    padding: 0 0 var(--l-space-3) var(--space-1);
-    caption-side: top;
-    text-align: left;
-    color: var(--text-secondary);
-    font-size: var(--fs-day);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   th,
   td {
-    padding: var(--l-space-5) var(--l-space-6);
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
     text-align: left;
     vertical-align: middle;
   }
   thead th {
-    color: var(--text-secondary);
-    font-size: var(--fs-day);
-    font-weight: var(--fw-medium);
+    padding-top: var(--space-4);
+    font-size: var(--psi-caption-size);
+    font-weight: 700;
+    color: var(--text-2);
   }
   tbody th {
     min-width: 9rem;
     max-width: 22rem;
-    font-weight: var(--fw-medium);
+    font-size: var(--psi-body-size);
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
-  tbody tr > * {
-    border-top: 1px solid var(--cream-200);
+  tbody td {
+    font-size: var(--psi-caption-size);
+  }
+  tbody tr + tr > * {
+    border-top: 1px solid var(--border-row);
   }
 }
 .pessoa {
   display: flex;
   align-items: center;
-  gap: var(--l-space-4);
+  gap: var(--space-3);
   min-width: 0;
 }
 .tabela-email {
@@ -77,77 +90,70 @@
   overflow-wrap: anywhere;
 }
 .tabela-data {
-  color: var(--text-secondary);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .tabela-vazia {
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
 .tabela-estado:focus-visible {
-  outline: 2px solid var(--l-ink-900);
-  outline-offset: 4px;
+  outline: 3px solid var(--focus-ring);
+  outline-offset: 2px;
 }
-.aviso-regiao:empty {
-  display: none;
-}
-.aviso-regiao {
-  margin-bottom: var(--l-space-4);
-  .aviso-ok,
-  .aviso-erro {
-    margin: 0;
-  }
-}
-// Confirmacao inline de "Desativar": linha extra logo abaixo da pessoa, mesmo cartao cream-200
-// da confirmacao do consentimento.
+
+// Confirmacao inline de "Desativar": linha extra logo abaixo da pessoa (brandbook, "Dialog e menu":
+// fundo afundado, sem borda).
 .tabela-confirma > td {
-  padding-top: 0;
+  padding-top: var(--space-2);
   border-top: 0;
 }
 .confirma {
   display: grid;
-  gap: var(--l-space-4);
-  padding: var(--l-space-6);
-  background: var(--cream-200);
-  border-radius: var(--l-radius-card);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-notice);
   p {
     margin: 0;
   }
 }
 .confirma-titulo {
-  font-weight: var(--fw-medium);
+  font-weight: 700;
 }
 .confirma-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--l-space-3);
+  gap: var(--space-3);
 }
 
 .equipe-novo {
   align-self: start;
-  max-width: none;
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
+  display: grid;
+  gap: var(--space-6);
+  padding: var(--space-8);
+  background: var(--surface-card);
+  border-radius: var(--radius-card);
   h2 {
-    margin-bottom: var(--l-space-2);
+    margin: 0;
+    font-size: var(--psi-card-title-size);
   }
 }
 .equipe-novo-lead {
-  margin: 0 0 var(--l-space-7);
-  color: var(--text-secondary);
+  margin: calc(-1 * var(--space-4)) 0 0;
+  max-width: 44ch;
+  color: var(--text-2);
 }
 
 // Conteudo medio: o formulario usa a largura em duas colunas de campos.
 @container (min-width: 44rem) and (max-width: 67.99rem) {
   .equipe-novo .formulario {
-    display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    column-gap: var(--l-space-8);
+    column-gap: var(--space-8);
     align-items: start;
   }
   .equipe-novo .formulario > .aviso-regiao,
-  .equipe-novo .formulario > button {
+  .equipe-novo .formulario > [app-button] {
     grid-column: 1 / -1;
   }
 }
@@ -162,7 +168,7 @@
   }
   .equipe-novo {
     position: sticky;
-    top: 22px;
+    top: var(--space-6);
   }
 }
 
@@ -185,29 +191,29 @@
       clip-path: inset(50%);
     }
     tbody tr {
-      padding: var(--l-space-6);
-    }
-    tbody tr > * {
-      border-top: 0;
+      padding: var(--space-4) 0;
     }
     tbody tr + tr {
-      border-top: 1px solid var(--cream-200);
+      border-top: 1px solid var(--border-row);
+    }
+    tbody tr + tr > * {
+      border-top: 0;
     }
     tbody th {
-      padding: 0 0 var(--l-space-3);
+      padding: 0 0 var(--space-2);
     }
     tbody td {
       display: grid;
-      grid-template-columns: 6rem minmax(0, 1fr);
-      gap: var(--l-space-3);
+      grid-template-columns: 6.5rem minmax(0, 1fr);
+      gap: var(--space-3);
       align-items: center;
       min-width: 0;
       padding: var(--space-1) 0;
     }
     tbody td::before {
       content: attr(data-rotulo);
-      color: var(--text-secondary);
-      font-size: var(--fs-day);
+      color: var(--text-2);
+      font-size: var(--psi-caption-size);
     }
     app-pill {
       justify-self: start;
@@ -229,11 +235,6 @@
     }
   }
   .equipe-novo {
-    padding: var(--l-space-6);
+    padding: var(--space-5);
   }
-}
-
-// Escala do manual de marca: dados da tabela em legenda 14px; o nome (primeira coluna) fica em corpo.
-.tabela td {
-  font-size: var(--fs-legenda);
 }

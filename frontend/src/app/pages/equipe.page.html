@@ -10,141 +10,138 @@
   <section class="equipe-lista" aria-label="Pessoas da equipe">
     <div class="aviso-regiao" aria-live="polite">
       @if (erroEquipe()) {
-        <p class="aviso-erro" data-teste="erro-equipe">
-          <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{
-            erroEquipe()
-          }}
-        </p>
+        <app-notice tone="error" data-teste="erro-equipe">{{ erroEquipe() }}</app-notice>
       }
       @if (avisoEquipe()) {
-        <p class="aviso-ok" data-teste="aviso-equipe">
-          <lucide-icon [img]="icones.CircleCheck" [size]="18" [strokeWidth]="1.5" />{{
-            avisoEquipe()
-          }}
-        </p>
+        <app-notice tone="success" data-teste="aviso-equipe">{{ avisoEquipe() }}</app-notice>
       }
     </div>
     @if (lista(); as l) {
-      <table class="tabela">
-        <caption>
-          Equipe da clínica,
-          {{
-            l.length
-          }}
-          {{
-            l.length === 1 ? 'pessoa' : 'pessoas'
-          }}
-        </caption>
-        <thead>
-          <tr>
-            <th scope="col">Nome</th>
-            <th scope="col">E-mail</th>
-            <th scope="col">Papel</th>
-            <th scope="col">Abordagem</th>
-            <th scope="col">Desde</th>
-            <th scope="col">Acesso</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (p of l; track p.psicologoId) {
+      <app-card class="tabela-cartao">
+        <table class="tabela">
+          <caption>
+            Equipe da clínica,
+            {{
+              l.length
+            }}
+            {{
+              l.length === 1 ? 'pessoa' : 'pessoas'
+            }}
+          </caption>
+          <thead>
             <tr>
-              <th scope="row">
-                <span class="pessoa"><app-avatar [name]="p.nome" [size]="28" />{{ p.nome }}</span>
-              </th>
-              <td data-rotulo="E-mail" class="tabela-email">{{ p.email }}</td>
-              <td data-rotulo="Papel">
-                <app-pill [tone]="p.papel === 'ADMIN' ? 'pink' : 'blue'">
-                  {{ p.papel === 'ADMIN' ? 'Administrador' : 'Psicólogo' }}
-                </app-pill>
-              </td>
-              <td data-rotulo="Abordagem">
-                <app-pill tone="yellow">{{ rotuloAbordagem(p.abordagemPadrao) }}</app-pill>
-              </td>
-              <td data-rotulo="Desde">
-                <time class="tabela-data" [attr.datetime]="p.criadoEm">{{ data(p.criadoEm) }}</time>
-              </td>
-              <td data-rotulo="Acesso">
-                @if (!p.ativo && p.desativadoEm; as em) {
-                  <span [id]="'eq-estado-' + p.psicologoId" tabindex="-1" class="tabela-estado">
-                    <app-pill dashed
-                      ><span
-                        >Desativado em <time [attr.datetime]="em">{{ data(em) }}</time></span
-                      ></app-pill
-                    >
-                  </span>
-                } @else if (p.ativo && p.papel === 'PSICOLOGO') {
-                  <button
-                    app-button
-                    type="button"
-                    variant="soft"
-                    [id]="'eq-desativar-' + p.psicologoId"
-                    [attr.aria-label]="'Desativar ' + p.nome"
-                    [attr.aria-expanded]="confirmando() === p.psicologoId"
-                    [attr.aria-controls]="'eq-confirma-' + p.psicologoId"
-                    (click)="pedirDesativacao(p.psicologoId)"
-                  >
-                    Desativar
-                  </button>
-                }
-              </td>
+              <th scope="col">Nome</th>
+              <th scope="col">E-mail</th>
+              <th scope="col">Papel</th>
+              <th scope="col">Abordagem</th>
+              <th scope="col">Desde</th>
+              <th scope="col">Acesso</th>
             </tr>
-            @if (confirmando() === p.psicologoId) {
-              <tr class="tabela-confirma">
-                <td colspan="6">
-                  <div
-                    class="confirma"
-                    role="group"
-                    [id]="'eq-confirma-' + p.psicologoId"
-                    [attr.aria-labelledby]="'eq-confirma-titulo-' + p.psicologoId"
-                    [attr.aria-describedby]="'eq-confirma-texto-' + p.psicologoId"
-                    data-teste="confirmacao-desativar"
-                    (keydown.escape)="cancelarDesativacao(p.psicologoId)"
-                  >
-                    <p class="confirma-titulo" [id]="'eq-confirma-titulo-' + p.psicologoId">
-                      Desativar {{ p.nome }}?
-                    </p>
-                    <p [id]="'eq-confirma-texto-' + p.psicologoId">
-                      {{ p.nome }} perde o acesso na hora. Os dados ficam guardados. Nesta versão
-                      não dá para desfazer.
-                    </p>
-                    <div class="confirma-acoes">
-                      <button
-                        app-button
-                        type="button"
-                        [variant]="desativando() ? 'progress' : 'primary'"
-                        [disabled]="!!desativando()"
-                        [attr.aria-label]="'Confirmar desativação de ' + p.nome"
-                        (click)="desativar(p)"
+          </thead>
+          <tbody>
+            @for (p of l; track p.psicologoId) {
+              <tr>
+                <th scope="row">
+                  <span class="pessoa"><app-avatar [name]="p.nome" [size]="28" />{{ p.nome }}</span>
+                </th>
+                <td data-rotulo="E-mail" class="tabela-email">{{ p.email }}</td>
+                <td data-rotulo="Papel">
+                  <app-pill [tone]="p.papel === 'ADMIN' ? 'pink' : 'blue'">
+                    {{ p.papel === 'ADMIN' ? 'Administrador' : 'Psicólogo' }}
+                  </app-pill>
+                </td>
+                <td data-rotulo="Abordagem">
+                  <app-pill tone="yellow">{{ rotuloAbordagem(p.abordagemPadrao) }}</app-pill>
+                </td>
+                <td data-rotulo="Desde">
+                  <time class="tabela-data" [attr.datetime]="p.criadoEm">{{
+                    data(p.criadoEm)
+                  }}</time>
+                </td>
+                <td data-rotulo="Acesso">
+                  @if (!p.ativo && p.desativadoEm; as em) {
+                    <span [id]="'eq-estado-' + p.psicologoId" tabindex="-1" class="tabela-estado">
+                      <app-pill dashed
+                        ><span
+                          >Desativado em <time [attr.datetime]="em">{{ data(em) }}</time></span
+                        ></app-pill
                       >
-                        {{ desativando() ? 'Desativando…' : 'Confirmar desativação' }}
-                      </button>
-                      <button
-                        app-button
-                        type="button"
-                        variant="soft"
-                        [id]="'eq-cancelar-' + p.psicologoId"
-                        [disabled]="!!desativando()"
-                        (click)="cancelarDesativacao(p.psicologoId)"
-                      >
-                        Cancelar
-                      </button>
-                    </div>
-                  </div>
+                    </span>
+                  } @else if (p.ativo && p.papel === 'PSICOLOGO') {
+                    <button
+                      app-button
+                      type="button"
+                      variant="soft"
+                      [id]="'eq-desativar-' + p.psicologoId"
+                      [attr.aria-label]="'Desativar ' + p.nome"
+                      [attr.aria-expanded]="confirmando() === p.psicologoId"
+                      [attr.aria-controls]="'eq-confirma-' + p.psicologoId"
+                      (click)="pedirDesativacao(p.psicologoId)"
+                    >
+                      Desativar
+                    </button>
+                  }
                 </td>
               </tr>
+              @if (confirmando() === p.psicologoId) {
+                <tr class="tabela-confirma">
+                  <td colspan="6">
+                    <div
+                      class="confirma"
+                      role="group"
+                      [id]="'eq-confirma-' + p.psicologoId"
+                      [attr.aria-labelledby]="'eq-confirma-titulo-' + p.psicologoId"
+                      [attr.aria-describedby]="'eq-confirma-texto-' + p.psicologoId"
+                      data-teste="confirmacao-desativar"
+                      (keydown.escape)="cancelarDesativacao(p.psicologoId)"
+                    >
+                      <p class="confirma-titulo" [id]="'eq-confirma-titulo-' + p.psicologoId">
+                        Desativar {{ p.nome }}?
+                      </p>
+                      <p [id]="'eq-confirma-texto-' + p.psicologoId">
+                        {{ p.nome }} perde o acesso na hora. Os dados ficam guardados. Nesta versão
+                        não dá para desfazer.
+                      </p>
+                      <div class="confirma-acoes">
+                        <button
+                          app-button
+                          type="button"
+                          [variant]="desativando() ? 'progress' : 'primary'"
+                          [disabled]="!!desativando()"
+                          [attr.aria-label]="'Confirmar desativação de ' + p.nome"
+                          (click)="desativar(p)"
+                        >
+                          {{ desativando() ? 'Desativando…' : 'Confirmar desativação' }}
+                        </button>
+                        <button
+                          app-button
+                          type="button"
+                          variant="soft"
+                          [id]="'eq-cancelar-' + p.psicologoId"
+                          [disabled]="!!desativando()"
+                          (click)="cancelarDesativacao(p.psicologoId)"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              }
+            } @empty {
+              <tr>
+                <td colspan="6" class="tabela-vazia">Ninguém na equipe ainda.</td>
+              </tr>
             }
-          } @empty {
-            <tr>
-              <td colspan="6" class="tabela-vazia">Ninguém na equipe ainda.</td>
-            </tr>
-          }
-        </tbody>
-      </table>
+          </tbody>
+        </table>
+      </app-card>
     } @else if (erroLista()) {
-      <div class="aviso-erro equipe-falha" role="alert">
-        <p>Não foi possível carregar a equipe. Confira sua conexão.</p>
-        <button app-button type="button" variant="soft" (click)="carregar()">Tentar de novo</button>
-      </div>
+      <app-error-state
+        class="equipe-falha"
+        message="Não foi possível carregar a equipe. Confira sua conexão."
+        (retry)="carregar()"
+      />
     } @else {
       <p class="equipe-carregando" role="status">Carregando a equipe…</p>
     }
@@ -156,26 +153,22 @@
       A pessoa entra com o e-mail e a senha provisória que você definir aqui.
     </p>
 
-    <form class="formulario" [formGroup]="form" (ngSubmit)="adicionar()" novalidate>
+    <form
+      class="formulario formulario-campos"
+      [formGroup]="form"
+      (ngSubmit)="adicionar()"
+      novalidate
+    >
       <div class="aviso-regiao" aria-live="polite">
         @if (erroGeral()) {
-          <p class="aviso-erro" data-teste="erro-geral">
-            <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{
-              erroGeral()
-            }}
-          </p>
+          <app-notice tone="error" data-teste="erro-geral">{{ erroGeral() }}</app-notice>
         }
         @if (confirmacao()) {
-          <p class="aviso-ok" data-teste="confirmacao">
-            <lucide-icon [img]="icones.CircleCheck" [size]="18" [strokeWidth]="1.5" />{{
-              confirmacao()
-            }}
-          </p>
+          <app-notice tone="success" data-teste="confirmacao">{{ confirmacao() }}</app-notice>
         }
       </div>
 
-      <div class="campo">
-        <label for="eq-nome">Nome</label>
+      <app-field label="Nome" controlId="eq-nome" [error]="erro('nome')">
         <input
           id="eq-nome"
           type="text"
@@ -185,15 +178,9 @@
           [attr.aria-invalid]="erro('nome') ? 'true' : null"
           [attr.aria-describedby]="erro('nome') ? 'eq-nome-erro' : null"
         />
-        <p id="eq-nome-erro" class="campo-erro" aria-live="polite">
-          @if (erro('nome'); as m) {
-            <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-          }
-        </p>
-      </div>
+      </app-field>
 
-      <div class="campo">
-        <label for="eq-email">E-mail</label>
+      <app-field label="E-mail" controlId="eq-email" [error]="erro('email')">
         <input
           id="eq-email"
           type="email"
@@ -205,15 +192,14 @@
           [attr.aria-invalid]="erro('email') ? 'true' : null"
           [attr.aria-describedby]="erro('email') ? 'eq-email-erro' : null"
         />
-        <p id="eq-email-erro" class="campo-erro" aria-live="polite">
-          @if (erro('email'); as m) {
-            <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-          }
-        </p>
-      </div>
+      </app-field>
 
-      <div class="campo">
-        <label for="eq-senha">Senha provisória</label>
+      <app-field
+        label="Senha provisória"
+        controlId="eq-senha"
+        hint="Combine a senha provisória com a pessoa por um canal seguro; ela escolherá a própria no primeiro acesso."
+        [error]="erro('senha')"
+      >
         <input
           id="eq-senha"
           type="password"
@@ -226,25 +212,20 @@
               : 'eq-senha-dica eq-senha-regras'
           "
         />
-        <p id="eq-senha-dica" class="campo-dica">
-          Combine a senha provisória com a pessoa por um canal seguro; ela escolherá a própria no
-          primeiro acesso.
-        </p>
         <app-senha-dica
           id="eq-senha-regras"
           [senha]="form.controls.senha.value"
           [email]="form.controls.email.value"
           [nome]="form.controls.nome.value"
         />
-        <p id="eq-senha-erro" class="campo-erro" aria-live="polite">
-          @if (erro('senha'); as m) {
-            <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-          }
-        </p>
-      </div>
+      </app-field>
 
-      <div class="campo">
-        <label for="eq-abordagem">Abordagem principal</label>
+      <app-field
+        label="Abordagem principal"
+        controlId="eq-abordagem"
+        hint="Orienta o tom dos rascunhos da IA."
+        [error]="erro('abordagem')"
+      >
         <div class="campo-select">
           <select
             id="eq-abordagem"
@@ -259,15 +240,9 @@
               <option [value]="a[0]">{{ a[1] }}</option>
             }
           </select>
-          <lucide-icon [img]="icones.ChevronDown" [size]="16" [strokeWidth]="1.5" />
+          <app-icon [name]="icones.ChevronDown" [size]="16" />
         </div>
-        <p id="eq-abordagem-dica" class="campo-dica">Orienta o tom dos rascunhos da IA.</p>
-        <p id="eq-abordagem-erro" class="campo-erro" aria-live="polite">
-          @if (erro('abordagem'); as m) {
-            <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-          }
-        </p>
-      </div>
+      </app-field>
 
       <button
         app-button

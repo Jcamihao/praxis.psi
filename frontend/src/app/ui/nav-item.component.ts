@@ -1,14 +1,13 @@
 import { Component, input } from '@angular/core';
 import { LucideAngularModule, LucideIconData } from 'lucide-angular';
 
-// NavItem do design system: linha da sidebar escura (icone 19px branco + rotulo 14px projetado
-// como conteudo, no lugar do prop label do original: o lint de a11y enxerga o texto). Vai no
-// proprio <a> (com routerLink) ou num <button> (Sair). O estado ativo vem de aria-current="page"
-// (routerLinkActive + ariaCurrentWhenActive): o que o leitor de tela ouve e o que se ve.
+// NavItem do menu lateral preto (brandbook, secao 15): icone 19px + rotulo 14px projetado como conteudo
+// (o lint de a11y enxerga o texto). Vai no proprio <a> (com routerLink) ou num <button>. O estado ativo vem
+// de aria-current="page" (routerLinkActive + ariaCurrentWhenActive): azul com barra de 2px a esquerda.
 @Component({
   selector: 'a[app-nav-item], button[app-nav-item]',
   imports: [LucideAngularModule],
-  template: `<lucide-icon [img]="icon()" [size]="19" [strokeWidth]="1.5" /><span
+  template: `<lucide-icon [img]="icon()" [size]="19" [strokeWidth]="2" /><span
       ><ng-content
     /></span>`,
   styles: `
@@ -16,28 +15,28 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       position: relative;
       display: flex;
       align-items: center;
-      gap: var(--l-space-5);
+      gap: var(--space-3);
       width: 100%;
       min-height: 32px;
-      padding: 0 0 0 var(--l-space-5);
+      padding: 0 0 0 var(--space-3);
       font: inherit;
-      font-size: var(--fs-nav);
-      font-weight: var(--fw-regular);
-      color: var(--text-inverse);
+      font-size: var(--type-ui-sm);
+      font-weight: 400;
+      color: var(--text-on-inverse);
       text-align: left;
       text-decoration: none;
       background: none;
       border: 0;
-      border-radius: var(--radius-chip);
+      border-radius: var(--radius-xs);
       cursor: pointer;
-      transition: color 150ms ease;
+      transition: background-color var(--duration-fast) ease;
     }
     :host(:hover) {
-      color: var(--pink-200);
+      background: var(--surface-inverse-raised);
     }
     :host([aria-current='page']) {
-      color: var(--text-nav-active);
-      font-weight: var(--fw-medium);
+      color: var(--accent);
+      font-weight: 500;
     }
     :host([aria-current='page'])::before {
       content: '';
@@ -47,10 +46,15 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       left: 0;
       width: 2px;
       border-radius: 1px;
-      background: var(--text-nav-active);
+      background: var(--accent);
     }
     :host(:focus-visible) {
-      outline-color: var(--accent);
+      outline-color: var(--focus-ring-inverse);
+    }
+    @media (max-width: 831.98px) {
+      :host {
+        min-height: var(--touch-min);
+      }
     }
   `,
 })

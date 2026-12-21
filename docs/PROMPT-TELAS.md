@@ -30,3 +30,14 @@ Para cada feature: status do back, rotas disponíveis (método, caminho, corpo, 
 1. Paciente (pública, celular, sem login): formulário de triagem pré-sessão aberto por link de uso único. Estados: link válido, link expirado ou já usado, enviado com sucesso.
 2. Psicólogo (app): botão "Enviar passaporte" na ficha do paciente (gera o link para copiar) e cartão "Resumo pré-sessão" na ficha, com o que o paciente respondeu e a data.
 **Não mostrar:** o link completo em listas ou logs; respostas fora da ficha do paciente certo.
+
+---
+
+## 88. Mensageria por e-mail (tela ADMIN "E-mails")
+**Status do back:** spec pronto (`docs/superpowers/specs/2026-12-21-mensageria-email-design.md`), código NÃO feito.
+**Rotas (só ADMIN, resposta com `Cache-Control: no-store`):**
+- `GET /mensagens` → lista (até 200): `{id, origem, destinatarioMascara, estado: FILA|ENVIADA|FALHA, tentativas, ultimoErro, criadoEm, enviadoEm}`. `origem` em M1: TESTE (depois RECUPERAR_SENHA, CONFIRMAR_EMAIL, CONVITE_EQUIPE, AVISO_LOGIN, CODIGO_ACESSO).
+- `POST /mensagens/reenviar` (sem corpo) → `{enviadas, falhas, puladas}`.
+- `POST /mensagens/teste` (sem corpo) → `{id, estado}`; envia ao e-mail do próprio ADMIN.
+**Telas/botões previstos:** página ADMIN "E-mails" (item no menu da conta ou na área de Equipe, só ADMIN): lista com status por forma de ponto + texto (FILA = contorno, ENVIADA = preto, FALHA = quadrado vazado), destinatário mascarado, tentativas e último erro curto; botões "Enviar e-mail de teste" (secundário) e "Reenviar pendentes" (primário, uma vez por área); estados carregando, vazio ("Nenhum e-mail enviado ainda."), erro com "Tentar de novo"; toast "E-mail de teste enviado." ou aviso quando o envio estiver desligado ("O envio de e-mails ainda não está ativo neste ambiente.").
+**Não mostrar:** assunto, corpo nem e-mail completo do destinatário (a API não devolve); nada de dado de paciente.

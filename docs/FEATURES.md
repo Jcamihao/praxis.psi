@@ -36,7 +36,7 @@ Status: `[ ]` a fazer · `[~]` em andamento · `[x]` feito e verificado.
 ## Fase 4 — Confiança e segurança
 - [x] 22. [M] Termo de consentimento do paciente (obrigatório antes de qualquer dado real)
 - [x] 23. [F] Página de transparência de segurança
-- [ ] 24. [M] Recuperar senha e confirmar e-mail (DECISÃO DO DONO 2026-11-05: provedor de e-mail = Resend; só começar depois que o dono comprar o domínio, porque o Resend exige domínio verificado; em desenvolvimento o e-mail é só gravado em log local. Destrava os itens 47, 48 e 65)
+- [ ] 24. [M] Recuperar senha e confirmar e-mail (DOMÍNIO `praxishq.com.br` JÁ EXISTE desde 2026-12-21; depende da mensageria, item 88) (DECISÃO DO DONO 2026-11-05: provedor de e-mail = Resend; só começar depois que o dono comprar o domínio, porque o Resend exige domínio verificado; em desenvolvimento o e-mail é só gravado em log local. Destrava os itens 47, 48 e 65)
 - [x] 25. [B] Backup e rotação da chave mestra
 - [x] 26. [M] Exportar e excluir dados (LGPD) (feito e verificado em 2026-11-11: exclusão por anonimização irreversível e exportação em JSON não cifrado, só pelo psicólogo dono do paciente; limites e evidências em `docs/SEGURANCA-AFIRMACOES.md`, id `direitos-dados`. Fica para o item 52: descarte de backups antigos, que ainda guardam o dado anterior à exclusão)
 
@@ -155,3 +155,4 @@ Só as IDEIAS foram aproveitadas, adaptadas à psicologia; nenhum código ou tex
 - [ ] 85. [M] Áudio e transcrição da sessão (é o item 37; exige consentimento específico de gravação, áudio apagado ao fim da transcrição, plano B de até 48 h se falhar)
 - [ ] 87. [F] Migração do front para o design system Praxis v4 (decisão do dono, 2026-12-21; feita pelo Claude Design a partir do bloco 00 de `docs/PROMPT-TELAS.md`; o agente de código não faz). Navegação pendente
 - [ ] 86. [processo] Assinatura eletrônica simples nos documentos: SÓ depois de um plano explicado ao dono (ele quer entender); apoia-se na aprovação humana (item 15) e na trilha de auditoria (item 11). Certificado ICP-Brasil fica como evolução futura; confirmar antes se o CFP exige ou oferece certificado
+- [ ] 88. [B] Mensageria por e-mail (M1): base de envio via Resend com fila cifrada por clínica, reenvio e teste, adaptada da mensageria do praxis.rh; spec em `docs/superpowers/specs/2026-12-21-mensageria-email-design.md`. Base dos itens 24, 47, 48 e 65. Tela ADMIN vai para `docs/PROMPT-TELAS.md`

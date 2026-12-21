@@ -5,112 +5,72 @@
 .paciente {
   display: grid;
   justify-items: start;
-  gap: var(--l-space-3);
+  gap: var(--space-3);
 }
 .paciente-voltar {
   display: inline-flex;
   align-items: center;
-  gap: var(--l-space-2);
-  color: var(--text-secondary);
-  font-size: var(--fs-day);
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  font-size: var(--psi-caption-size);
+  color: var(--text-2);
 }
 .paciente h1 {
-  margin-bottom: var(--l-space-3);
+  margin-bottom: var(--space-3);
 }
 .paciente-carregando {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
 .paciente-falha {
-  flex-wrap: wrap;
-  align-items: center;
   max-width: 32rem;
-  p {
-    margin: 0;
-  }
 }
-.paciente-cartao {
-  width: 100%;
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--l-space-6);
+.paciente-secao {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-4);
+  h2 {
+    margin: 0;
+    font-size: var(--psi-card-title-size);
+  }
+  app-notice {
+    width: 100%;
   }
 }
 .paciente-lead {
-  margin: 0 0 var(--l-space-7);
-  color: var(--text-secondary);
+  margin: 0;
+  color: var(--text-2);
+}
+.formulario app-notice {
+  width: 100%;
 }
 .campo-data {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--l-space-3);
+  gap: var(--space-3);
   align-items: center;
   input {
     flex: 1 1 12rem;
   }
 }
-.formulario .campo-data [app-button] {
-  margin-top: 0;
-}
-
-// Excluir paciente e Baixar dados: mesmo cartao plano da ficha; a confirmacao usa o cream da confirmacao da Equipe.
-.paciente-perigo,
-.paciente-exportar {
+.dialogo-corpo {
   display: grid;
-  justify-items: start;
-  gap: var(--l-space-4);
-  width: 100%;
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--l-space-6);
-  }
-  h2 {
-    margin-bottom: 0;
-  }
-  .paciente-lead {
-    margin: 0;
-  }
-}
-.perigo-confirma {
-  display: grid;
-  gap: var(--l-space-3);
-  width: 100%;
-  padding: var(--l-space-6);
-  background: var(--cream-200);
-  border-radius: var(--l-radius-card);
+  gap: var(--space-3);
   p {
     margin: 0;
   }
-  .campo {
-    margin: var(--l-space-2) 0 0;
-  }
-}
-.perigo-titulo {
-  font-weight: var(--fw-medium);
 }
 .perigo-lista {
   margin: 0;
-  padding-left: var(--l-space-7);
-}
-.perigo-aviso {
-  font-weight: var(--fw-medium);
-}
-.perigo-acoes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--l-space-3);
+  padding-left: var(--space-5);
 }
 
-// Ficha em duas colunas quando ha largura (decisao do dono: usar a largura da tela): dados e
-// consentimento a esquerda, documentos e IA a direita, baixar e excluir numa faixa embaixo.
+// Ficha em duas colunas quando ha largura (a partir de 60rem): dados e consentimento a esquerda,
+// documentos e IA a direita, baixar e excluir numa faixa embaixo.
 .paciente-grade {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--l-space-6);
+  gap: var(--space-4);
   align-items: start;
   width: 100%;
 }
@@ -120,7 +80,7 @@
 .paciente-col,
 .paciente-rodape {
   display: grid;
-  gap: var(--l-space-6);
+  gap: var(--space-4);
   align-content: start;
   min-width: 0;
 }
@@ -133,11 +93,4 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     align-items: start;
   }
-}
-
-// Cartao "Linha do tempo" (primeiro da coluna do prontuario): o botao segue o tamanho do texto.
-.paciente-linha {
-  display: grid;
-  justify-items: start;
-  gap: var(--l-space-4);
 }

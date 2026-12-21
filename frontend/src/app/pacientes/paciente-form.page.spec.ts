@@ -284,7 +284,8 @@ describe('PacienteFormPage', () => {
 
   describe('cartao Linha do tempo na ficha', () => {
     const LINK = `/pacientes/${ID}/linha-do-tempo`;
-    const cartao = () => el().querySelector('section.paciente-linha') as HTMLElement | null;
+    const cartao = () =>
+      el().querySelector('section[aria-labelledby="pc-linha-titulo"]') as HTMLElement | null;
     const primeiraDaSegunda = () =>
       el().querySelector('.paciente-grade > .paciente-col:nth-child(2)')?.firstElementChild;
     // Paciente, consentimento e as listas, na ordem da ficha (o cartao nao depende de nada disso).
@@ -333,7 +334,7 @@ describe('PacienteFormPage', () => {
     it('e o primeiro item da segunda coluna (a do prontuario)', async () => {
       montar(ID);
       await carregarTudo();
-      expect(primeiraDaSegunda()).toBe(cartao());
+      expect(primeiraDaSegunda()).toBe(cartao()!.closest('app-card'));
     });
   });
 
@@ -481,12 +482,12 @@ describe('PacienteFormPage', () => {
     describe('excluir paciente', () => {
       const urlExcluir = `/api/pacientes/${ID}/excluir`;
       const abrir = () => el().querySelector('[data-teste="excluir-abrir"]') as HTMLButtonElement;
-      const confirmacao = () => el().querySelector('[data-teste="confirmacao-excluir"]');
+      const confirmacao = () => el().querySelector('app-dialog[data-teste="confirmacao-excluir"]');
       const nomeInput = () => el().querySelector('#pc-excluir-nome') as HTMLInputElement;
       const botaoExcluir = () =>
-        el().querySelector('[data-teste="excluir-confirmar"]') as HTMLButtonElement | null;
+        confirmacao()?.querySelector('footer button:last-child') as HTMLButtonElement | null;
       const botaoCancelar = () =>
-        el().querySelector('[data-teste="excluir-cancelar"]') as HTMLButtonElement | null;
+        confirmacao()?.querySelector('footer button:first-child') as HTMLButtonElement | null;
       const erroExcluir = () =>
         el().querySelector('[data-teste="erro-excluir"]')?.textContent?.trim() ?? '';
       const digitarNome = (valor: string) => {
@@ -504,9 +505,9 @@ describe('PacienteFormPage', () => {
         await fixture.whenStable();
       };
       const escape = () => {
-        confirmacao()!.dispatchEvent(
-          new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
-        );
+        confirmacao()!
+          .querySelector('dialog')!
+          .dispatchEvent(new Event('cancel', { cancelable: true }));
         fixture.detectChanges();
       };
 
@@ -587,7 +588,7 @@ describe('PacienteFormPage', () => {
         expect(r.request.body).toEqual({ confirmacao: 'EXCLUIR' });
         ctrl.expectNone(urlExcluir);
         expect(botaoExcluir()!.textContent?.trim()).toBe('Excluindo…');
-        expect(botaoExcluir()!.disabled).toBeTrue();
+        expect(botaoExcluir()!.getAttribute('aria-busy')).toBe('true');
         expect(botaoCancelar()!.disabled).toBeTrue();
         // Durante a chamada, Escape nao fecha a confirmacao.
         escape();
@@ -770,11 +771,17 @@ describe('PacienteFormPage', () => {
     };
     const secao = () => el().querySelector('section[aria-labelledby="pc-exportar-titulo"]');
     const abrir = () => el().querySelector('[data-teste="exportar-abrir"]') as HTMLButtonElement;
-    const confirmacao = () => el().querySelector('[data-teste="confirmacao-exportar"]');
+    const confirmacao = () => el().querySelector('app-dialog[data-teste="confirmacao-exportar"]');
     const botaoConfirmar = () =>
-      el().querySelector('[data-teste="exportar-confirmar"]') as HTMLButtonElement | null;
+      confirmacao()?.querySelector('footer button:last-child') as HTMLButtonElement | null;
     const botaoCancelar = () =>
-      el().querySelector('[data-teste="exportar-cancelar"]') as HTMLButtonElement | null;
+      confirmacao()?.querySelector('footer button:first-child') as HTMLButtonElement | null;
+    const escapar = () => {
+      confirmacao()!
+        .querySelector('dialog')!
+        .dispatchEvent(new Event('cancel', { cancelable: true }));
+      fixture.detectChanges();
+    };
     const erroExportar = () =>
       el().querySelector('[data-teste="erro-exportar"]')?.textContent?.trim() ?? '';
     const sucesso = () =>
@@ -812,7 +819,7 @@ describe('PacienteFormPage', () => {
       expect(abrir().textContent?.trim()).toBe('Baixar dados (JSON)');
     });
 
-    it('o botao abre a confirmacao sem chamar a API, com foco em "Baixar arquivo"', async () => {
+    it('o botao abre a confirmacao sem chamar a API, com o foco dentro do dialogo', async () => {
       await abrirDetalhe([{ provide: BAIXAR_ARQUIVO, useValue: baixar }]);
       expect(confirmacao()).toBeNull();
       expect(abrir().getAttribute('aria-expanded')).toBe('false');
@@ -821,7 +828,7 @@ describe('PacienteFormPage', () => {
       expect(confirmacao()!.textContent).toContain(TEXTO_CONFIRMA);
       expect(abrir().getAttribute('aria-expanded')).toBe('true');
       expect(botaoConfirmar()!.textContent?.trim()).toBe('Baixar arquivo');
-      expect(document.activeElement).toBe(botaoConfirmar());
+      expect(confirmacao()!.contains(document.activeElement)).toBeTrue();
     });
 
     it('Cancelar e Escape fecham a confirmacao sem chamar a API e devolvem o foco ao botao', async () => {
@@ -832,8 +839,7 @@ describe('PacienteFormPage', () => {
       expect(document.activeElement).toBe(abrir());
 
       await clicar(abrir());
-      confirmacao()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      fixture.detectChanges();
+      escapar();
       expect(confirmacao()).toBeNull();
       expect(document.activeElement).toBe(abrir());
       ctrl.expectNone(URL_EXPORTAR);
@@ -847,7 +853,7 @@ describe('PacienteFormPage', () => {
       botaoConfirmar()!.click();
       fixture.detectChanges();
       expect(botaoConfirmar()!.textContent?.trim()).toBe('Preparando arquivo…');
-      expect(botaoConfirmar()!.disabled).toBeTrue();
+      expect(botaoConfirmar()!.getAttribute('aria-busy')).toBe('true');
       const r = ctrl.expectOne(URL_EXPORTAR);
       expect(r.request.method).toBe('GET');
       r.flush(corpoBlob('{}'));
@@ -859,8 +865,7 @@ describe('PacienteFormPage', () => {
       await clicar(abrir());
       fixture.componentInstance.exportarPaciente();
       fixture.componentInstance.exportarPaciente();
-      confirmacao()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-      fixture.detectChanges();
+      escapar();
       expect(confirmacao()).not.toBeNull();
       ctrl.expectOne(URL_EXPORTAR).flush(corpoBlob('{}'));
       await fixture.whenStable();
@@ -987,15 +992,15 @@ describe('PacienteFormPage', () => {
 
   describe('aviso vindo das telas de documento', () => {
     const casos: [string, string, string][] = [
-      ['sem-consentimento', 'aviso-erro', 'O consentimento deste paciente não está concedido'],
-      ['documento-nao-encontrado', 'aviso-erro', 'Documento não encontrado.'],
-      ['documento-criado', 'aviso-ok', 'Documento criado como rascunho.'],
+      ['sem-consentimento', 'error', 'O consentimento deste paciente não está concedido'],
+      ['documento-nao-encontrado', 'error', 'Documento não encontrado.'],
+      ['documento-criado', 'success', 'Documento criado como rascunho.'],
     ];
     for (const [codigo, classe, texto] of casos) {
       it(`${codigo}: mostra o texto fixo`, async () => {
         await montar(ID, codigo);
         const a = el().querySelector('[data-teste="aviso"]')!;
-        expect(a.classList).toContain(classe);
+        expect(a.getAttribute('data-tone')).toBe(classe);
         expect(a.textContent).toContain(texto);
         ctrl.expectOne(`/api/pacientes/${ID}`).flush(P);
         await fixture.whenStable();

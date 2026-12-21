@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ArrowLeft, CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
+import { ArrowLeft, Download } from 'lucide-angular';
 import {
   emailOpcional,
   focarPrimeiroErro,
@@ -18,6 +18,12 @@ import { DocumentosSecaoComponent } from '../documentos/documentos-secao.compone
 import { PedidosIaSecaoComponent } from '../ia/pedidos-ia-secao.component';
 import { BAIXAR_ARQUIVO } from '../core/download';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { DialogComponent } from '../ui/dialog.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { ConsentimentoCardComponent } from './consentimento-card.component';
 import { EstadoConsentimento } from './consentimento.service';
 import { AvisoPacientes } from './pacientes.page';
@@ -58,10 +64,15 @@ function normalizarNome(s: string): string {
   selector: 'app-paciente-form-page',
   imports: [
     ReactiveFormsModule,
-    LucideAngularModule,
     RouterLink,
     ButtonComponent,
+    CardComponent,
     ConsentimentoCardComponent,
+    DialogComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    IconComponent,
+    NoticeComponent,
     DocumentosSecaoComponent,
     PedidosIaSecaoComponent,
   ],
@@ -69,7 +80,7 @@ function normalizarNome(s: string): string {
   styleUrl: './paciente-form.page.scss',
 })
 export class PacienteFormPage {
-  readonly icones = { ArrowLeft, CircleAlert, CircleCheck };
+  readonly icones = { ArrowLeft, Download };
   private readonly servico = inject(PacientesService);
   private readonly router = inject(Router);
   readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
@@ -243,7 +254,6 @@ export class PacienteFormPage {
     this.erroExportacao.set('');
     this.sucessoExportacao.set('');
     this.confirmandoExportacao.set(true);
-    this.focar('pc-exportar-confirmar');
   }
 
   cancelarExportacao(): void {

@@ -519,10 +519,10 @@ describe('PacientesPage (paginacao)', () => {
     expect(nav()?.querySelector('label')?.textContent?.trim()).toBe('Por página');
   });
 
-  it('botoes desabilitados usam a variante disabled do design system (cinza com tinta, AA)', async () => {
+  it('botoes desabilitados usam a variante disabled do design system (primario a 45% de opacidade)', async () => {
     await carregar(muitos(45));
     expect(botao('Anterior')?.dataset['variant']).toBe('disabled');
-    expect(getComputedStyle(botao('Anterior')!).backgroundColor).toBe('rgb(169, 169, 174)');
+    expect(getComputedStyle(botao('Anterior')!).opacity).toBe('0.45');
     expect(botao('Próxima')?.dataset['variant']).toBe('soft');
     await clicar('Próxima');
     await clicar('Próxima');

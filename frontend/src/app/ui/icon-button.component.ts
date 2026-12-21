@@ -27,17 +27,17 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       transition: background-color 150ms ease;
     }
     :host(:hover) {
-      background: var(--ink-700);
+      background: var(--l-ink-700);
     }
     :host([data-tone='soft']) {
-      color: var(--ink-900);
+      color: var(--l-ink-900);
       background: var(--surface-control);
     }
     :host([data-tone='soft']:hover) {
       background: var(--cream-300);
     }
     :host([data-tone='accent']) {
-      color: var(--ink-900);
+      color: var(--l-ink-900);
       background: var(--accent);
     }
     :host([data-tone='accent']:hover) {

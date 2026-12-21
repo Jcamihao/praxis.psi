@@ -23,7 +23,7 @@ import { regrasSenha } from '../core/senha-regras';
   styles: `
     :host {
       display: grid;
-      gap: var(--space-2);
+      gap: var(--l-space-2);
       color: var(--text-secondary);
       font-size: var(--fs-day);
     }
@@ -40,7 +40,7 @@ import { regrasSenha } from '../core/senha-regras';
     li {
       display: flex;
       align-items: flex-start;
-      gap: var(--space-2);
+      gap: var(--l-space-2);
     }
     li lucide-icon {
       flex: none;

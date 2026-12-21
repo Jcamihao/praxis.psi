@@ -1,8 +1,9 @@
 import { Component, booleanAttribute, input } from '@angular/core';
 
-// Pill do design system: tag de categoria (raio 6px, fundo pastel, texto em tinta) ou chip
-// tracejado de filtro. O original usa 9px; aqui 12px (--fs-body), porque a tag carrega
-// informacao (papel, abordagem) e precisa ser lida.
+export type PillTone = 'pink' | 'blue' | 'yellow' | 'periwinkle' | 'sand' | 'olive';
+
+// Etiqueta pastel (brandbook, "Etiquetas, avisos e avatares em pastel"): raio 6, fundo pastel e texto
+// preto; tracejada (sem fundo) quando o item ainda nao existe. Pastel so em estado simples de tabela.
 @Component({
   selector: 'app-pill',
   template: '<ng-content />',
@@ -11,32 +12,40 @@ import { Component, booleanAttribute, input } from '@angular/core';
     :host {
       display: inline-flex;
       align-items: center;
-      padding: var(--space-1) var(--space-3);
-      color: var(--ink-900);
-      font-size: var(--fs-body);
-      font-weight: var(--fw-medium);
-      line-height: var(--lh-tight);
+      padding: var(--space-1) var(--space-2);
+      color: var(--text-1);
+      font-size: var(--type-ui-sm);
+      font-weight: 500;
       white-space: nowrap;
-      border-radius: var(--radius-chip);
+      border-radius: var(--radius-xs);
     }
     :host([data-tone='pink']) {
-      background: var(--pink-200);
+      background: var(--pastel-pink);
     }
     :host([data-tone='blue']) {
-      background: var(--blue-300);
+      background: var(--pastel-blue);
     }
     :host([data-tone='yellow']) {
-      background: var(--yellow-300);
+      background: var(--pastel-yellow);
+    }
+    :host([data-tone='periwinkle']) {
+      background: var(--pastel-periwinkle);
+    }
+    :host([data-tone='sand']) {
+      background: var(--pastel-sand);
+    }
+    :host([data-tone='olive']) {
+      background: var(--pastel-olive);
     }
     :host(.dashed) {
-      color: var(--text-secondary);
+      color: var(--text-2);
       background: transparent;
-      border: 1px dashed var(--ink-500);
+      border: 1px dashed var(--praxis-gray);
       border-radius: var(--radius-pill);
     }
   `,
 })
 export class PillComponent {
-  readonly tone = input<'pink' | 'blue' | 'yellow'>('pink');
+  readonly tone = input<PillTone>('pink');
   readonly dashed = input(false, { transform: booleanAttribute });
 }

@@ -36,4 +36,9 @@ describe('AvatarComponent', () => {
     expect(a).toContain('var(--');
     expect(a).toBe(b);
   });
+
+  it('a cor sai da paleta de avatar do manual', async () => {
+    const cor = (await montar('Helena Prado')).style.background;
+    expect(cor).toMatch(/var\(--avatar-[1-5]\)/);
+  });
 });

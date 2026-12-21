@@ -11,10 +11,11 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
 import { mensagemHttp } from '../core/formulario';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { PillComponent } from '../ui/pill.component';
 import { ConvitesConsentimentoComponent } from './convites-consentimento.component';
 import {
@@ -30,12 +31,17 @@ import {
 // depois de carregar o paciente, entao nunca ha mais de 2 chamadas ao mesmo tempo).
 @Component({
   selector: 'app-consentimento-card',
-  imports: [LucideAngularModule, ButtonComponent, PillComponent, ConvitesConsentimentoComponent],
+  imports: [
+    ButtonComponent,
+    CardComponent,
+    NoticeComponent,
+    PillComponent,
+    ConvitesConsentimentoComponent,
+  ],
   templateUrl: './consentimento-card.component.html',
   styleUrl: './consentimento-card.component.scss',
 })
 export class ConsentimentoCardComponent implements OnInit {
-  readonly icones = { CircleAlert, CircleCheck };
   readonly rotulo = ROTULO_CONSENTIMENTO;
   readonly tom = TOM_CONSENTIMENTO;
   readonly pacienteId = input.required<string>();

@@ -24,7 +24,7 @@ export interface Consentimento {
 
 // Texto e cor do estado (lista e cartao). A pill sempre leva texto: cor nunca e a unica pista.
 export const ROTULO_CONSENTIMENTO: Record<EstadoConsentimento, string> = {
-  NENHUM: 'Não registrado',
+  NENHUM: 'Sem registro',
   CONCEDIDO: 'Concedido',
   REVOGADO: 'Revogado',
 };

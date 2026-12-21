@@ -12,10 +12,10 @@ import {
   signal,
 } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
-import { CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
 import { mensagemHttp } from '../core/formulario';
 import { ButtonComponent } from '../ui/button.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { PillComponent } from '../ui/pill.component';
 import {
   Convite,
@@ -35,12 +35,11 @@ const FALHAS_MAXIMAS = 5;
 // deste componente: nao vai para storage, URL, router state nem console, e some ao sair.
 @Component({
   selector: 'app-convites-consentimento',
-  imports: [LucideAngularModule, ButtonComponent, PillComponent],
+  imports: [ButtonComponent, NoticeComponent, PillComponent],
   templateUrl: './convites-consentimento.component.html',
   styleUrl: './convites-consentimento.component.scss',
 })
 export class ConvitesConsentimentoComponent implements OnInit {
-  readonly icones = { CircleAlert, CircleCheck };
   readonly tom = TOM_CONVITE;
   readonly rotuloDe = rotuloConvite;
   readonly vivo = convitePendenteVivo;

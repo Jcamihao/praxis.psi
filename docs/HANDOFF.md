@@ -59,6 +59,23 @@ Este documento é para um agente de código (Codex ou outro Claude) que vai cont
 
 ---
 
+## 0.3 Sequência das features inspiradas no RecFlow (decisão do dono, 2026-12-21)
+
+Ideias aproveitadas do RecFlow, adaptadas à psicologia, SEM copiar código nem texto. Itens 80 a 86 de `docs/FEATURES.md` (Fase 9). **Ordem decidida pelo dono:**
+1. **80 Passaporte do Paciente** (primeiro; triagem pré-sessão por link, reusa o padrão do `convite-consentimento`).
+2. 81 Retornos a vencer (mensagem pronta só para copiar).
+3. 82 Ficha de evolução (resumo, combinados, pendências).
+4. 83 Escalas clínicas com gráfico.
+5. 84 Documentos em PDF para assinar à mão (absorve 30 e 38).
+6. 85 Áudio e transcrição (item 37; consentimento de gravação).
+7. 86 Assinatura eletrônica simples: só com plano explicado ao dono antes.
+
+**Fora por decisão:** WhatsApp (desligado por enquanto), cobrança do paciente, medicações/Anvisa.
+
+**Regra nova de trabalho (dono, 2026-12-21): o agente NÃO faz front.** Faz só o back. Tudo que precisar de tela, página, rota de front ou botão, e todo back que precise de front, vai para `docs/PROMPT-TELAS.md` (um bloco por feature, atualizado a cada task com efeito no front). O dono envia esse prompt ao Claude Design. Ao fechar uma task de back, conferir se o PROMPT-TELAS precisa de atualização.
+
+**Estado:** nenhuma das features 80-86 começada; spec do 80 é o próximo passo. Branch de trabalho: nenhuma aberta (`develop`).
+
 ## 1. O que é o produto
 
 praxis.psi é um SaaS multi-clínica para psicólogos. O psicólogo escreve a nota bruta de uma sessão, a IA (via SelahIA) rascunha uma evolução ou anamnese, e o psicólogo sempre revisa e aprova. A maior objeção dos 12 psicólogos que responderam o Google Forms foi confidencialidade (8 de 12). Por isso o sigilo pesa mais que qualquer outra regra: na dúvida, guarde menos dado, cifre mais, registre quem acessou e nunca mande texto clínico para log, URL, storage do navegador ou serviço de terceiros.

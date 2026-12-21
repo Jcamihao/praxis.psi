@@ -1,11 +1,18 @@
 import { Component, ElementRef, computed, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { ChevronDown, CircleAlert, CircleCheck, LucideAngularModule, Search } from 'lucide-angular';
+import { ChevronDown, UserPlus } from 'lucide-angular';
 import { filter, map } from 'rxjs';
 import { AvatarComponent } from '../ui/avatar.component';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { EmptyStateComponent } from '../ui/empty-state.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FilterBarComponent } from '../ui/filter-bar.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { PillComponent } from '../ui/pill.component';
+import { SearchFieldComponent } from '../ui/search-field.component';
 import { filtrarPacientes, FiltroConsentimento } from './busca-pacientes';
 import { OPCOES_POR_PAGINA, paginar, POR_PAGINA_PADRAO, PorPagina } from './paginacao';
 import { ROTULO_CONSENTIMENTO, TOM_CONSENTIMENTO } from './consentimento.service';
@@ -28,12 +35,24 @@ export function dataBr(iso: string): string {
 
 @Component({
   selector: 'app-pacientes-page',
-  imports: [LucideAngularModule, RouterLink, AvatarComponent, ButtonComponent, PillComponent],
+  imports: [
+    RouterLink,
+    AvatarComponent,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    FilterBarComponent,
+    IconComponent,
+    NoticeComponent,
+    PillComponent,
+    SearchFieldComponent,
+  ],
   templateUrl: './pacientes.page.html',
   styleUrl: './pacientes.page.scss',
 })
 export class PacientesPage {
-  readonly icones = { ChevronDown, CircleAlert, CircleCheck, Search };
+  readonly icones = { ChevronDown, UserPlus };
   private readonly servico = inject(PacientesService);
   private readonly router = inject(Router);
 
@@ -57,7 +76,7 @@ export class PacientesPage {
   readonly filtrados = computed(() =>
     filtrarPacientes(this.lista() ?? [], this.termo(), this.estado()),
   );
-  readonly campoBusca = viewChild<ElementRef<HTMLInputElement>>('campoBusca');
+  readonly campoBusca = viewChild('campoBusca', { read: ElementRef<HTMLElement> });
   readonly contagem = viewChild<ElementRef<HTMLElement>>('contagem');
 
   // Paginacao no navegador, sobre a lista ja filtrada. Pagina e tamanho so em signals (sigilo).
@@ -83,8 +102,8 @@ export class PacientesPage {
     this.carregar();
   }
 
-  aoDigitar(evento: Event): void {
-    this.termo.set((evento.target as HTMLInputElement).value);
+  aoDigitar(valor: string): void {
+    this.termo.set(valor);
     this.pagina.set(1);
   }
 
@@ -117,12 +136,8 @@ export class PacientesPage {
     this.termo.set('');
     this.estado.set('TODOS');
     this.pagina.set(1);
-    // O campo continua no DOM: zera o valor e devolve o foco para ele.
-    const campo = this.campoBusca()?.nativeElement;
-    if (campo) {
-      campo.value = '';
-      campo.focus();
-    }
+    // O campo continua no DOM (o valor vem do signal): devolve o foco para ele.
+    this.campoBusca()?.nativeElement.querySelector('input')?.focus();
   }
 
   carregar(): void {

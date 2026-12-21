@@ -95,9 +95,9 @@ describe('PacientesPage', () => {
     });
     expect(pills).toEqual([
       ['Concedido', 'blue', false],
-      ['Não registrado', 'yellow', true],
+      ['Sem registro', 'yellow', true],
       ['Revogado', 'pink', false],
-      ['Não registrado', 'yellow', true],
+      ['Sem registro', 'yellow', true],
     ]);
   });
 
@@ -300,14 +300,12 @@ describe('PacientesPage (busca e filtros)', () => {
       consentimento: 'NENHUM',
     }));
 
-  it('campo "Buscar paciente" com label visível, dentro de form role="search", sem recursos do navegador', async () => {
+  it('campo "Buscar paciente" com nome acessível, dentro de form role="search", sem recursos do navegador', async () => {
     await carregar(LISTA);
     const form = el().querySelector('form[role="search"]') as HTMLFormElement;
     expect(form).not.toBeNull();
     expect(form.contains(campo())).toBeTrue();
-    const label = form.querySelector('label') as HTMLLabelElement;
-    expect(label.textContent?.trim()).toBe('Buscar paciente');
-    expect(label.htmlFor).toBe(campo().id);
+    expect(campo().getAttribute('aria-label')).toBe('Buscar paciente');
     expect(campo().getAttribute('autocomplete')).toBe('off');
     expect(campo().getAttribute('spellcheck')).toBe('false');
     expect(campo().getAttribute('autocapitalize')).toBe('off');
@@ -342,7 +340,7 @@ describe('PacientesPage (busca e filtros)', () => {
     const grupo = el().querySelector('[role="group"][aria-label="Filtrar por consentimento"]');
     expect(grupo).not.toBeNull();
     const rotulos = Array.from(grupo!.querySelectorAll('button')).map((b) => b.textContent?.trim());
-    expect(rotulos).toEqual(['Todos', 'Concedido', 'Não registrado', 'Revogado']);
+    expect(rotulos).toEqual(['Todos', 'Concedido', 'Sem registro', 'Revogado']);
     expect(botao('Todos')?.getAttribute('aria-pressed')).toBe('true');
     expect(botao('Revogado')?.getAttribute('aria-pressed')).toBe('false');
     await clicar('Revogado');
@@ -351,15 +349,15 @@ describe('PacientesPage (busca e filtros)', () => {
     expect(botao('Todos')?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('"Não registrado" pega NENHUM, inclusive quem não tem o campo', async () => {
+  it('"Sem registro" pega NENHUM, inclusive quem não tem o campo', async () => {
     await carregar(LISTA);
-    await clicar('Não registrado');
+    await clicar('Sem registro');
     expect(nomes()).toEqual(['Bruno Alves', 'Davi Reis']);
   });
 
   it('busca e filtro combinados (os dois valem)', async () => {
     await carregar(LISTA);
-    await clicar('Não registrado');
+    await clicar('Sem registro');
     await digitar('a');
     expect(nomes()).toEqual(['Bruno Alves', 'Davi Reis']);
     expect(contagem()?.textContent?.trim()).toBe('2 de 4 pacientes');
@@ -519,15 +517,16 @@ describe('PacientesPage (paginacao)', () => {
     expect(nav()?.querySelector('label')?.textContent?.trim()).toBe('Por página');
   });
 
-  it('botoes desabilitados usam a variante disabled do design system (primario a 45% de opacidade)', async () => {
+  it('botoes desabilitados ficam a 45% de opacidade e os ativos seguem secundarios', async () => {
     await carregar(muitos(45));
-    expect(botao('Anterior')?.dataset['variant']).toBe('disabled');
+    expect(botao('Anterior')?.disabled).toBeTrue();
     expect(getComputedStyle(botao('Anterior')!).opacity).toBe('0.45');
-    expect(botao('Próxima')?.dataset['variant']).toBe('soft');
+    expect(botao('Próxima')?.disabled).toBeFalse();
+    expect(botao('Próxima')?.dataset['variant']).toBe('secondary');
     await clicar('Próxima');
     await clicar('Próxima');
-    expect(botao('Anterior')?.dataset['variant']).toBe('soft');
-    expect(botao('Próxima')?.dataset['variant']).toBe('disabled');
+    expect(botao('Anterior')?.disabled).toBeFalse();
+    expect(botao('Próxima')?.disabled).toBeTrue();
   });
 
   it('valor invalido em "Por página" cai no padrao 20', async () => {

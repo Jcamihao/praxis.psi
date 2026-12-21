@@ -1,106 +1,75 @@
-// Mesmo padrao da tela Equipe: tabela legivel em cartao plano; abaixo de 40rem de conteudo cada
-// paciente vira um bloco empilhado (container query: a sidebar ja ocupa parte da largura).
+// Lista em cartao branco (brandbook, "Navegacao e listas"): linha com avatar, nome e etiqueta, divisor
+// fino e hover em cinza muito claro. Abaixo de 40rem de conteudo (container query: o menu ja ocupa parte
+// da largura) cada paciente vira um bloco empilhado.
 :host {
   display: block;
   container-type: inline-size;
 }
 .pacientes {
   display: grid;
-  gap: var(--l-space-6);
+  gap: var(--space-6);
 }
 .pacientes-topo {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--l-space-6);
+  gap: var(--space-6);
 }
 .pacientes-lead {
-  max-width: 62ch;
+  max-width: 52ch;
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
-.aviso-regiao .aviso-ok,
-.aviso-regiao .aviso-erro {
-  margin: 0;
+.aviso-regiao:empty {
+  display: none;
 }
 .pacientes-lista {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--l-space-6);
+  gap: var(--space-6);
   overflow-x: auto;
 }
 
-// Cartao plano com a busca e os filtros: lado a lado em tela larga, empilhados abaixo de 40rem.
+// Busca em pilula e filtros de consentimento: lado a lado em tela larga, empilhados abaixo de 40rem.
 .busca {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: var(--l-space-6);
-  padding: var(--l-space-6);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
-}
-.busca-form {
-  min-width: 0;
-  margin: 0;
-}
-.busca-campo {
-  gap: var(--l-space-2);
-}
-.busca-entrada {
-  position: relative;
-  display: grid;
-}
-.busca-entrada input {
-  // Deixa o texto depois da lupa (esquerda + icone de 18 + folga).
-  padding-left: calc(var(--space-9) + var(--l-space-3));
-}
-.busca-lupa {
-  position: absolute;
-  top: 50%;
-  left: var(--l-space-6);
-  translate: 0 -50%;
-  color: var(--text-secondary);
-  pointer-events: none;
-}
-.busca-filtro {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--l-space-3);
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4) var(--space-8);
 }
-.busca-nota,
+.busca-form {
+  flex: 1 1 20rem;
+  max-width: 32rem;
+  margin: 0;
+}
 .busca-contagem,
 .busca-vazio {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-day);
+  font-size: var(--psi-caption-size);
+  color: var(--text-2);
 }
 .busca-resumo {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--l-space-3) var(--l-space-6);
+  gap: var(--space-3) var(--space-6);
 }
 .busca-vazio {
-  padding: var(--l-space-6) 0;
+  padding: var(--space-6) 0;
 }
 
-// Paginacao: cartao plano na largura da tabela. "Por pagina" a esquerda, controles a direita;
-// abaixo de 40rem tudo empilha (ver o @container no fim).
 .paginacao {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--l-space-4) var(--l-space-6);
-  padding: var(--l-space-5) var(--l-space-6);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
+  gap: var(--space-4) var(--space-6);
 }
 .paginacao-por {
-  gap: var(--l-space-2);
+  gap: var(--space-2);
 }
 .paginacao-por select {
   width: auto;
@@ -109,80 +78,79 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--l-space-3) var(--l-space-4);
+  gap: var(--space-3) var(--space-4);
   margin-left: auto;
 }
 .paginacao-texto {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-legenda);
+  font-size: var(--psi-caption-size);
+  color: var(--text-2);
   white-space: nowrap;
 }
 .pacientes-carregando {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
-.pacientes-falha {
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  p {
-    margin: 0;
-  }
-}
-.vazio {
-  display: grid;
-  justify-items: start;
-  gap: var(--l-space-4);
-  max-width: 32rem;
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
-  p {
-    margin: 0;
-    color: var(--text-secondary);
-  }
+.vazio-apoio {
+  margin: 0;
+  color: var(--text-2);
 }
 
+.tabela-cartao {
+  padding: var(--space-1) var(--space-5);
+}
 .tabela {
   width: 100%;
-  border-collapse: separate;
-  border-spacing: 0;
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
+  border-collapse: collapse;
   caption {
-    padding: 0 0 var(--l-space-3) var(--space-1);
-    caption-side: top;
-    text-align: left;
-    color: var(--text-secondary);
-    font-size: var(--fs-day);
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
   th,
   td {
-    padding: var(--l-space-5) var(--l-space-6);
+    padding: var(--space-3) var(--space-3) var(--space-3) 0;
     text-align: left;
     vertical-align: middle;
   }
   thead th {
-    color: var(--text-secondary);
-    font-size: var(--fs-day);
-    font-weight: var(--fw-medium);
+    padding-top: var(--space-4);
+    font-size: var(--psi-caption-size);
+    font-weight: 700;
+    color: var(--text-2);
   }
   tbody th {
     min-width: 9rem;
     max-width: 22rem;
-    font-weight: var(--fw-medium);
+    font-size: var(--psi-body-size);
+    font-weight: 500;
     overflow-wrap: anywhere;
   }
-  tbody tr > * {
-    border-top: 1px solid var(--cream-200);
+  tbody td {
+    font-size: var(--psi-caption-size);
+  }
+  tbody tr + tr > * {
+    border-top: 1px solid var(--border-row);
+  }
+  tbody tr:hover > * {
+    background: var(--surface-row-hover);
   }
 }
 .pessoa {
   display: flex;
   align-items: center;
-  gap: var(--l-space-4);
+  gap: var(--space-3);
   min-width: 0;
+  a {
+    display: inline-block;
+    padding-block: var(--space-2);
+    text-decoration: none;
+    &:hover {
+      text-decoration: underline;
+    }
+  }
 }
 .tabela-num {
   font-variant-numeric: tabular-nums;
@@ -193,13 +161,10 @@
   overflow-wrap: anywhere;
 }
 .sem-dado {
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
 
 @container (max-width: 40rem) {
-  .busca {
-    grid-template-columns: minmax(0, 1fr);
-  }
   .tabela {
     &,
     caption,
@@ -217,21 +182,21 @@
       clip-path: inset(50%);
     }
     tbody tr {
-      padding: var(--l-space-6);
-    }
-    tbody tr > * {
-      border-top: 0;
+      padding: var(--space-4) 0;
     }
     tbody tr + tr {
-      border-top: 1px solid var(--cream-200);
+      border-top: 1px solid var(--border-row);
+    }
+    tbody tr + tr > * {
+      border-top: 0;
     }
     tbody th {
-      padding: 0 0 var(--l-space-3);
+      padding: 0 0 var(--space-2);
     }
     tbody td {
       display: grid;
       grid-template-columns: 6.5rem minmax(0, 1fr);
-      gap: var(--l-space-3);
+      gap: var(--space-3);
       align-items: center;
       min-width: 0;
       padding: var(--space-1) 0;
@@ -242,12 +207,11 @@
     }
     tbody td::before {
       content: attr(data-rotulo);
-      color: var(--text-secondary);
-      font-size: var(--fs-day);
+      color: var(--text-2);
     }
   }
-  .vazio {
-    padding: var(--l-space-6);
+  .busca-form {
+    max-width: none;
   }
   .paginacao {
     flex-direction: column;
@@ -257,9 +221,4 @@
     margin-left: 0;
     justify-content: space-between;
   }
-}
-
-// Escala do manual de marca: dados da tabela em legenda 14px; o nome (primeira coluna) fica em corpo.
-.tabela td {
-  font-size: var(--fs-legenda);
 }

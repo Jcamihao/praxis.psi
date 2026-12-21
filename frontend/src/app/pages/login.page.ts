@@ -12,18 +12,25 @@ import {
 } from '../core/formulario';
 import { Eu, SessaoStore } from '../core/sessao.store';
 import { AcessoComponent } from '../layout/acesso.component';
-import { CircleAlert, LucideAngularModule } from 'lucide-angular';
 import { ButtonComponent } from '../ui/button.component';
+import { FieldComponent } from '../ui/field.component';
+import { NoticeComponent } from '../ui/notice.component';
 
 const OBRIGATORIO = { email: 'Informe seu e-mail.', senha: 'Informe sua senha.' };
 
 @Component({
   selector: 'app-login-page',
-  imports: [ReactiveFormsModule, RouterLink, AcessoComponent, LucideAngularModule, ButtonComponent],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    AcessoComponent,
+    ButtonComponent,
+    FieldComponent,
+    NoticeComponent,
+  ],
   templateUrl: './login.page.html',
 })
 export class LoginPage {
-  readonly icones = { CircleAlert };
   private readonly http = inject(HttpClient);
   private readonly sessao = inject(SessaoStore);
   private readonly router = inject(Router);

@@ -14,7 +14,7 @@ import { regrasSenha } from '../core/senha-regras';
     <ul class="regras">
       @for (r of regras(); track r.id) {
         <li [attr.data-estado]="r.estado">
-          <lucide-icon [img]="r.icone" [size]="14" [strokeWidth]="1.5" aria-hidden="true" />
+          <lucide-icon [img]="r.icone" [size]="14" [strokeWidth]="2" aria-hidden="true" />
           <span class="so-leitor">{{ r.rotulo }}: </span>{{ r.texto }}
         </li>
       }
@@ -23,9 +23,9 @@ import { regrasSenha } from '../core/senha-regras';
   styles: `
     :host {
       display: grid;
-      gap: var(--l-space-2);
-      color: var(--text-secondary);
-      font-size: var(--fs-day);
+      gap: var(--space-2);
+      color: var(--text-2);
+      font-size: var(--type-ui-sm);
     }
     p,
     ul {
@@ -40,19 +40,19 @@ import { regrasSenha } from '../core/senha-regras';
     li {
       display: flex;
       align-items: flex-start;
-      gap: var(--l-space-2);
+      gap: var(--space-2);
     }
     li lucide-icon {
       flex: none;
       margin-top: 2px;
     }
     li[data-estado='ok'] {
-      color: var(--text-primary);
+      color: var(--text-1);
     }
     .resumo {
       min-height: 1.25rem;
-      color: var(--text-primary);
-      font-weight: var(--fw-medium);
+      color: var(--text-1);
+      font-weight: 700;
     }
   `,
 })

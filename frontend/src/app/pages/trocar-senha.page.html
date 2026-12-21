@@ -1,13 +1,13 @@
 <div class="senha">
   @if (obrigatoria()) {
     <h1>Crie sua senha</h1>
-    <div class="senha-sigilo">
-      <p class="senha-sigilo-titulo">Defina uma senha só sua para continuar.</p>
-      <p>
+    <app-notice tone="serious">
+      <span class="senha-sigilo">
+        <span>Defina uma senha só sua para continuar.</span>
         A senha que você recebeu é provisória: quem criou seu acesso também a conhece. A nova, só
         você vai saber.
-      </p>
-    </div>
+      </span>
+    </app-notice>
   } @else {
     <h1>Trocar senha</h1>
     <p class="senha-lead">
@@ -16,90 +16,71 @@
     </p>
   }
 
-  <form class="formulario senha-form" [formGroup]="form" (ngSubmit)="trocar()" novalidate>
-    <div class="aviso-regiao" aria-live="polite">
+  <app-card>
+    <form class="formulario formulario-campos" [formGroup]="form" (ngSubmit)="trocar()" novalidate>
       @if (erroGeral()) {
-        <p class="aviso-erro" data-teste="erro-geral">
-          <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{
-            erroGeral()
-          }}
-        </p>
+        <app-notice tone="error" data-teste="erro-geral">{{ erroGeral() }}</app-notice>
       }
-    </div>
 
-    <div class="campo">
-      <label for="ts-senhaAtual">Senha atual</label>
-      <input
-        id="ts-senhaAtual"
-        type="password"
-        formControlName="senhaAtual"
-        autocomplete="current-password"
-        [attr.aria-invalid]="erro('senhaAtual') ? 'true' : null"
-        [attr.aria-describedby]="
-          (obrigatoria() ? 'ts-senhaAtual-dica ' : '') +
-            (erro('senhaAtual') ? 'ts-senhaAtual-erro' : '') || null
-        "
-      />
-      @if (obrigatoria()) {
-        <p id="ts-senhaAtual-dica" class="campo-dica">A senha provisória que você recebeu.</p>
-      }
-      <p id="ts-senhaAtual-erro" class="campo-erro" aria-live="polite">
-        @if (erro('senhaAtual'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+      <app-field
+        label="Senha atual"
+        controlId="ts-senhaAtual"
+        [hint]="obrigatoria() ? 'A senha provisória que você recebeu.' : undefined"
+        [error]="erro('senhaAtual')"
+      >
+        <input
+          id="ts-senhaAtual"
+          type="password"
+          formControlName="senhaAtual"
+          autocomplete="current-password"
+          [attr.aria-invalid]="erro('senhaAtual') ? 'true' : null"
+          [attr.aria-describedby]="
+            (obrigatoria() ? 'ts-senhaAtual-dica ' : '') +
+              (erro('senhaAtual') ? 'ts-senhaAtual-erro' : '') || null
+          "
+        />
+      </app-field>
 
-    <div class="campo">
-      <label for="ts-novaSenha">Nova senha</label>
-      <input
-        id="ts-novaSenha"
-        type="password"
-        formControlName="novaSenha"
-        autocomplete="new-password"
-        [attr.aria-invalid]="erro('novaSenha') ? 'true' : null"
-        [attr.aria-describedby]="
-          erro('novaSenha') ? 'ts-novaSenha-dica ts-novaSenha-erro' : 'ts-novaSenha-dica'
-        "
-      />
-      <app-senha-dica
-        id="ts-novaSenha-dica"
-        [senha]="form.controls.novaSenha.value"
-        [email]="eu()?.email ?? ''"
-        [nome]="eu()?.nome ?? ''"
-      />
-      <p id="ts-novaSenha-erro" class="campo-erro" aria-live="polite">
-        @if (erro('novaSenha'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+      <app-field label="Nova senha" controlId="ts-novaSenha" [error]="erro('novaSenha')">
+        <input
+          id="ts-novaSenha"
+          type="password"
+          formControlName="novaSenha"
+          autocomplete="new-password"
+          [attr.aria-invalid]="erro('novaSenha') ? 'true' : null"
+          [attr.aria-describedby]="
+            erro('novaSenha') ? 'ts-novaSenha-dica ts-novaSenha-erro' : 'ts-novaSenha-dica'
+          "
+        />
+        <app-senha-dica
+          id="ts-novaSenha-dica"
+          [senha]="form.controls.novaSenha.value"
+          [email]="eu()?.email ?? ''"
+          [nome]="eu()?.nome ?? ''"
+        />
+      </app-field>
 
-    <div class="campo">
-      <label for="ts-confirmar">Confirme a nova senha</label>
-      <input
-        id="ts-confirmar"
-        type="password"
-        formControlName="confirmar"
-        autocomplete="new-password"
-        [attr.aria-invalid]="erro('confirmar') ? 'true' : null"
-        [attr.aria-describedby]="erro('confirmar') ? 'ts-confirmar-erro' : null"
-      />
-      <p id="ts-confirmar-erro" class="campo-erro" aria-live="polite">
-        @if (erro('confirmar'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+      <app-field label="Confirme a nova senha" controlId="ts-confirmar" [error]="erro('confirmar')">
+        <input
+          id="ts-confirmar"
+          type="password"
+          formControlName="confirmar"
+          autocomplete="new-password"
+          [attr.aria-invalid]="erro('confirmar') ? 'true' : null"
+          [attr.aria-describedby]="erro('confirmar') ? 'ts-confirmar-erro' : null"
+        />
+      </app-field>
 
-    <button
-      app-button
-      type="submit"
-      full
-      [variant]="enviando() ? 'progress' : 'primary'"
-      [disabled]="enviando()"
-    >
-      {{ enviando() ? 'Salvando…' : 'Salvar nova senha' }}
-    </button>
-  </form>
+      <button
+        app-button
+        type="submit"
+        full
+        [size]="52"
+        [variant]="enviando() ? 'progress' : 'primary'"
+        [disabled]="enviando()"
+      >
+        {{ enviando() ? 'Salvando…' : 'Salvar nova senha' }}
+      </button>
+    </form>
+  </app-card>
 </div>

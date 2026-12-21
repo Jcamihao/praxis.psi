@@ -1,9 +1,8 @@
-// Tarefa curta e focada: uma coluna estreita no cartao plano do formulario de equipe. No modo
-// obrigatorio o motivo aparece na superficie escura do painel de sigilo das telas de acesso:
-// trocar a senha provisoria e sobre sigilo, nao sobre erro.
+// Tarefa curta e focada: uma coluna estreita com o formulario num cartao branco. No modo obrigatorio o
+// motivo vem num aviso serio (preto, icone azul): trocar a senha provisoria e sobre sigilo, nao sobre erro.
 .senha {
   display: grid;
-  gap: var(--l-space-7);
+  gap: var(--space-6);
   max-width: 36rem;
   h1 {
     margin: 0;
@@ -11,31 +10,19 @@
 }
 .senha-lead {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-2);
 }
 .senha-sigilo {
-  padding: var(--l-space-7) var(--l-space-8);
-  color: var(--ink-300);
-  background: var(--bg-sidebar);
-  border-radius: var(--l-radius-card);
-  p {
-    margin: 0;
-  }
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 400;
 }
-.senha-sigilo .senha-sigilo-titulo {
-  margin-bottom: var(--l-space-2);
-  color: var(--cream-100);
-  font-weight: var(--fw-medium);
-}
-.senha-form {
-  padding: var(--l-space-8);
-  background: var(--surface-day);
-  border-radius: var(--l-radius-card);
+.senha-sigilo > span {
+  font-weight: 700;
 }
 
 @media (max-width: 30rem) {
-  .senha-form,
-  .senha-sigilo {
-    padding: var(--l-space-6);
+  app-card {
+    padding: var(--space-5);
   }
 }

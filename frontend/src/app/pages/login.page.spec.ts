@@ -87,12 +87,12 @@ describe('LoginPage', () => {
     expect(navegar).not.toHaveBeenCalled();
   });
 
-  it('sessao que expirou: o login avisa "Sua sessão expirou, entre de novo."', async () => {
+  it('sessao que expirou: o login avisa "Sua sessão expirou. Entre de novo."', async () => {
     expect(el().querySelector('[data-teste="sessao-expirada"]')).toBeNull();
     TestBed.inject(SessaoStore).expirou();
     await fixture.whenStable();
     expect(el().querySelector('[data-teste="sessao-expirada"]')?.textContent?.trim()).toBe(
-      'Sua sessão expirou, entre de novo.',
+      'Sua sessão expirou. Entre de novo.',
     );
   });
 

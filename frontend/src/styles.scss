@@ -79,16 +79,13 @@ a:hover {
 }
 
 // Telas de acesso (login e cadastro).
-.acesso-coluna > .marca {
-  margin-bottom: var(--space-9);
-}
 .acesso-lead {
-  margin: 0 0 var(--l-space-8);
-  color: var(--text-secondary);
+  margin: 0 0 var(--space-6);
+  color: var(--text-2);
 }
 .acesso-alternativa {
-  margin: var(--l-space-8) 0 0;
-  color: var(--text-secondary);
+  margin: var(--space-6) 0 0;
+  color: var(--text-2);
 }
 
 // Formularios (brandbook v4, "Campos"): rotulo em negrito acima, campo de 52px (54px no celular),
@@ -143,7 +140,8 @@ a:hover {
   position: relative;
   display: grid;
 }
-.campo-select lucide-icon {
+.campo-select lucide-icon,
+.campo-select app-icon {
   position: absolute;
   top: 50%;
   right: var(--space-4);
@@ -189,6 +187,13 @@ a:hover {
 }
 .formulario [app-button] {
   margin-top: var(--l-space-3);
+}
+// Formulario de campos app-field: o erro so ocupa espaco quando aparece, entao o respiro vem do gap.
+.formulario-campos {
+  gap: var(--space-4);
+}
+.formulario-campos [app-button] {
+  margin-top: var(--space-2);
 }
 .campo-erro lucide-icon {
   flex: none;

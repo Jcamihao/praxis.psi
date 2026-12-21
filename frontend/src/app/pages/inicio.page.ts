@@ -1,13 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import {
-  ArrowRight,
-  CircleAlert,
-  LucideAngularModule,
-  RotateCw,
-  UserPlus,
-  Users,
-} from 'lucide-angular';
+import { UserPlus, Users } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
 import { SessaoStore } from '../core/sessao.store';
 import {
@@ -16,7 +9,11 @@ import {
   TOM_CONSENTIMENTO,
 } from '../pacientes/consentimento.service';
 import { Paciente, PacientesService } from '../pacientes/pacientes.service';
+import { AvatarComponent } from '../ui/avatar.component';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { EmptyStateComponent } from '../ui/empty-state.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
 import { PillComponent } from '../ui/pill.component';
 
 const RECENTES = 5;
@@ -25,12 +22,20 @@ const RECENTES = 5;
 // dessa lista; nada de contagem de rascunhos, agenda ou financeiro aqui.
 @Component({
   selector: 'app-inicio-page',
-  imports: [LucideAngularModule, RouterLink, ButtonComponent, PillComponent],
+  imports: [
+    RouterLink,
+    AvatarComponent,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    PillComponent,
+  ],
   templateUrl: './inicio.page.html',
   styleUrl: './inicio.page.scss',
 })
 export class InicioPage {
-  readonly icones = { ArrowRight, CircleAlert, RotateCw, UserPlus, Users };
+  readonly icones = { UserPlus, Users };
   private readonly sessao = inject(SessaoStore);
   private readonly servico = inject(PacientesService);
 

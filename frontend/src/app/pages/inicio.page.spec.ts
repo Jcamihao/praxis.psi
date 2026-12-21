@@ -178,7 +178,7 @@ describe('InicioPage', () => {
     expect(pilula('Carla Dias').getAttribute('data-tone')).toBe('pink');
     expect(pilula('Carla Dias').textContent?.trim()).toBe('Revogado');
     expect(pilula('Davi Reis').getAttribute('data-tone')).toBe('yellow');
-    expect(pilula('Davi Reis').textContent?.trim()).toBe('Não registrado');
+    expect(pilula('Davi Reis').textContent?.trim()).toBe('Sem registro');
     expect(pilula('Davi Reis').classList.contains('dashed')).toBeTrue();
   });
 

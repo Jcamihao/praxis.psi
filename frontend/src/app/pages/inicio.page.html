@@ -10,7 +10,7 @@
 
   @let l = lista();
   @if (l && l.length) {
-    <section class="bloco" data-teste="resumo" aria-labelledby="titulo-resumo">
+    <app-card class="bloco" role="region" data-teste="resumo" aria-labelledby="titulo-resumo">
       <h2 id="titulo-resumo">Resumo</h2>
       <p class="resumo-total">
         {{ total() }} {{ total() === 1 ? 'paciente cadastrado' : 'pacientes cadastrados' }}
@@ -31,52 +31,54 @@
       } @else {
         <p>Todos os pacientes têm consentimento concedido.</p>
       }
-    </section>
+    </app-card>
   } @else if (l) {
-    <section class="bloco" data-teste="vazio" aria-labelledby="titulo-primeiros">
-      <h2 id="titulo-primeiros">Primeiros passos</h2>
+    <app-empty-state
+      class="vazio-inicio"
+      data-teste="vazio"
+      message="Nenhum paciente ainda. Cadastre o primeiro."
+    >
+      <h2 class="vazio-titulo">Primeiros passos</h2>
       <ol class="passos">
         <li>Cadastre um paciente.</li>
         <li>Registre o consentimento (ou envie o termo por link).</li>
         <li>Escreva a nota da sessão como rascunho e aprove quando estiver pronta.</li>
       </ol>
-      <p>
-        <a app-button routerLink="/pacientes/novo">Cadastrar primeiro paciente</a>
-      </p>
-    </section>
+      <a app-button routerLink="/pacientes/novo" [icon]="icones.UserPlus">
+        Cadastrar primeiro paciente
+      </a>
+    </app-empty-state>
   } @else if (erroLista()) {
-    <div class="aviso-erro inicio-falha" role="alert">
-      <p>Não foi possível carregar seus pacientes. Confira sua conexão.</p>
-      <button app-button variant="soft" type="button" (click)="carregar()">
-        <lucide-icon [img]="icones.RotateCw" [size]="18" [strokeWidth]="1.5" />Tentar de novo
-      </button>
-    </div>
+    <app-error-state
+      class="inicio-falha"
+      message="Não foi possível carregar seus pacientes. Confira sua conexão."
+      (retry)="carregar()"
+    />
   } @else {
     <p class="texto-apoio" role="status">Carregando seus pacientes…</p>
   }
 
   <!-- Lista vazia ja tem o botao "Cadastrar primeiro paciente": atalho repetido so atrapalha. -->
   @if (!l || l.length) {
-    <section class="bloco" aria-labelledby="titulo-atalhos">
+    <app-card class="bloco" role="region" aria-labelledby="titulo-atalhos">
       <h2 id="titulo-atalhos">Atalhos</h2>
       <div class="atalhos">
-        <a app-button routerLink="/pacientes/novo">
-          <lucide-icon [img]="icones.UserPlus" [size]="18" [strokeWidth]="1.5" />Novo paciente
-        </a>
-        <a app-button variant="soft" routerLink="/pacientes">
-          <lucide-icon [img]="icones.Users" [size]="18" [strokeWidth]="1.5" />Ver pacientes
+        <a app-button routerLink="/pacientes/novo" [icon]="icones.UserPlus">Novo paciente</a>
+        <a app-button variant="secondary" routerLink="/pacientes" [icon]="icones.Users">
+          Ver pacientes
         </a>
       </div>
-    </section>
+    </app-card>
   }
 
   @if (l && l.length) {
-    <section class="bloco" data-teste="recentes" aria-labelledby="titulo-recentes">
+    <app-card class="bloco" role="region" data-teste="recentes" aria-labelledby="titulo-recentes">
       <h2 id="titulo-recentes">Últimos pacientes cadastrados</h2>
       <p class="texto-apoio">Estes são os últimos cadastrados, não os últimos atendidos.</p>
       <ul class="recentes">
         @for (p of recentes(); track p.id) {
           <li class="recente" data-teste="recente">
+            <app-avatar [name]="p.nome" [size]="34" />
             <span class="recente-principal">
               <a [routerLink]="['/pacientes', p.id]" class="recente-nome">{{ p.nome }}</a>
               @if (cadastradoEm(p.criadoEm); as quando) {
@@ -89,6 +91,6 @@
           </li>
         }
       </ul>
-    </section>
+    </app-card>
   }
 </div>

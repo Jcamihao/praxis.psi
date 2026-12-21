@@ -2,43 +2,47 @@
   <h2 id="pr-titulo">Prontuário</h2>
   @if (aprovados(); as l) {
     @if (l.length) {
-      <ul class="documentos-lista" aria-label="Documentos aprovados do paciente">
-        @for (d of l; track d.id) {
-          <li>
-            <a [routerLink]="['/pacientes', pacienteId(), 'documentos', d.id]">
-              {{ tipo[d.tipo] }}
-              @if (d.dataSessao; as s) {
-                da sessão de <time [attr.datetime]="s">{{ dataBr(s) }}</time>
-              } @else {
-                sem data de sessão
-              }
-            </a>
-            <span class="documentos-meta">
-              <app-pill [tone]="tom[d.status]">{{ status[d.status] }}</app-pill>
-              @if (d.geradoPorIa) {
-                <app-pill tone="pink"
-                  >IA<span class="so-leitor">, gerado por inteligência artificial</span></app-pill
-                >
-              }
-              @if (d.aprovadoEm; as a) {
-                <span
-                  >Aprovado em <time [attr.datetime]="a">{{ dataHora(a) }}</time></span
-                >
-              }
-            </span>
-          </li>
-        }
-      </ul>
+      <app-card>
+        <ul class="documentos-lista" aria-label="Documentos aprovados do paciente">
+          @for (d of l; track d.id) {
+            <li>
+              <a [routerLink]="['/pacientes', pacienteId(), 'documentos', d.id]">
+                {{ tipo[d.tipo] }}
+                @if (d.dataSessao; as s) {
+                  da sessão de <time [attr.datetime]="s">{{ dataBr(s) }}</time>
+                } @else {
+                  sem data de sessão
+                }
+              </a>
+              <span class="documentos-meta">
+                <app-status-dot [shape]="forma[d.status]">{{ status[d.status] }}</app-status-dot>
+                @if (d.geradoPorIa) {
+                  <app-pill tone="pink"
+                    >IA<span class="so-leitor">, gerado por inteligência artificial</span></app-pill
+                  >
+                }
+                @if (d.aprovadoEm; as a) {
+                  <span
+                    >Aprovado em <time [attr.datetime]="a">{{ dataHora(a) }}</time></span
+                  >
+                }
+              </span>
+            </li>
+          }
+        </ul>
+      </app-card>
     } @else {
-      <p class="documentos-vazio" data-teste="vazio-prontuario">Nenhum documento aprovado ainda.</p>
+      <app-empty-state
+        data-teste="vazio-prontuario"
+        message="Nenhum documento aprovado ainda. Aprove um rascunho para ele entrar aqui."
+      />
     }
   } @else if (erroAprovados()) {
-    <div class="aviso-erro documentos-falha" role="alert" data-teste="erro-prontuario">
-      <p>Não foi possível carregar o prontuário. Confira sua conexão.</p>
-      <button app-button type="button" variant="soft" (click)="carregar('APROVADO')">
-        Tentar de novo
-      </button>
-    </div>
+    <app-error-state
+      data-teste="erro-prontuario"
+      message="Não foi possível carregar o prontuário. Confira sua conexão."
+      (retry)="carregar('APROVADO')"
+    />
   } @else {
     <p class="documentos-carregando" role="status">Carregando o prontuário…</p>
   }
@@ -59,53 +63,57 @@
   </div>
   @if (consentimento() !== 'CONCEDIDO') {
     <p id="dc-bloqueio" class="documentos-bloqueio" data-teste="bloqueio">
-      Registre o consentimento para criar documentos.
+      <app-icon [name]="icones.Lock" [size]="16" />Registre o consentimento para criar documentos.
     </p>
   }
 
   @if (rascunhos(); as l) {
     @if (l.length) {
-      <ul class="documentos-lista" aria-label="Rascunhos do paciente">
-        @for (d of l; track d.id) {
-          <li>
-            <a [routerLink]="['/pacientes', pacienteId(), 'documentos', d.id]">
-              {{ tipo[d.tipo] }}
-              @if (d.dataSessao; as s) {
-                da sessão de <time [attr.datetime]="s">{{ dataBr(s) }}</time>
-              } @else {
-                sem data de sessão
-              }
-            </a>
-            <span class="documentos-meta">
-              <app-pill [tone]="tom[d.status]">{{ status[d.status] }}</app-pill>
-              @if (d.geradoPorIa) {
-                <app-pill tone="pink"
-                  >IA<span class="so-leitor">, gerado por inteligência artificial</span></app-pill
+      <app-card>
+        <ul class="documentos-lista" aria-label="Rascunhos do paciente">
+          @for (d of l; track d.id) {
+            <li>
+              <a [routerLink]="['/pacientes', pacienteId(), 'documentos', d.id]">
+                {{ tipo[d.tipo] }}
+                @if (d.dataSessao; as s) {
+                  da sessão de <time [attr.datetime]="s">{{ dataBr(s) }}</time>
+                } @else {
+                  sem data de sessão
+                }
+              </a>
+              <span class="documentos-meta">
+                <app-status-dot [shape]="forma[d.status]">{{ status[d.status] }}</app-status-dot>
+                @if (d.geradoPorIa) {
+                  <app-pill tone="pink"
+                    >IA<span class="so-leitor">, gerado por inteligência artificial</span></app-pill
+                  >
+                }
+                <span
+                  >Criado em
+                  <time [attr.datetime]="d.criadoEm">{{ dataHora(d.criadoEm) }}</time></span
                 >
+              </span>
+              @if (descarte(d); as aviso) {
+                <p class="documentos-descarte" [class.urgente]="urgente(d)" data-teste="descarte">
+                  {{ aviso }}
+                </p>
               }
-              <span
-                >Criado em
-                <time [attr.datetime]="d.criadoEm">{{ dataHora(d.criadoEm) }}</time></span
-              >
-            </span>
-            @if (descarte(d); as aviso) {
-              <p class="documentos-descarte" [class.urgente]="urgente(d)" data-teste="descarte">
-                {{ aviso }}
-              </p>
-            }
-          </li>
-        }
-      </ul>
+            </li>
+          }
+        </ul>
+      </app-card>
     } @else {
-      <p class="documentos-vazio" data-teste="vazio-rascunhos">Nenhum rascunho.</p>
+      <app-empty-state
+        data-teste="vazio-rascunhos"
+        message="Nenhum rascunho ainda. Crie o primeiro."
+      />
     }
   } @else if (erroRascunhos()) {
-    <div class="aviso-erro documentos-falha" role="alert" data-teste="erro-rascunhos">
-      <p>Não foi possível carregar os rascunhos. Confira sua conexão.</p>
-      <button app-button type="button" variant="soft" (click)="carregar('RASCUNHO')">
-        Tentar de novo
-      </button>
-    </div>
+    <app-error-state
+      data-teste="erro-rascunhos"
+      message="Não foi possível carregar os rascunhos. Confira sua conexão."
+      (retry)="carregar('RASCUNHO')"
+    />
   } @else {
     <p class="documentos-carregando" role="status">Carregando os rascunhos…</p>
   }

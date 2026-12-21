@@ -1,5 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
+import { StatusShape } from '../ui/status-dot.component';
 
 // Corpo das respostas de /pacientes/:id/documentos (contrato.md, itens 12, 14, 15 e 16).
 export type TipoDocumento = 'NOTA_BRUTA' | 'EVOLUCAO' | 'ANAMNESE';
@@ -47,10 +48,15 @@ export const ROTULO_TIPO: Record<TipoDocumento, string> = {
   EVOLUCAO: 'Evolução',
   ANAMNESE: 'Anamnese',
 };
-// Pill sempre leva texto: cor nunca e a unica pista.
+// A etiqueta de status sempre leva texto: cor nunca e a unica pista.
 export const ROTULO_STATUS: Record<StatusDocumento, string> = {
   RASCUNHO: 'Rascunho',
   APROVADO: 'Aprovado',
+};
+// Forma do ponto de status: contorno = aguardando revisao; preto cheio = pronto.
+export const FORMA_STATUS: Record<StatusDocumento, StatusShape> = {
+  RASCUNHO: 'ring',
+  APROVADO: 'filled',
 };
 export const TOM_STATUS: Record<StatusDocumento, 'pink' | 'blue' | 'yellow'> = {
   RASCUNHO: 'yellow',

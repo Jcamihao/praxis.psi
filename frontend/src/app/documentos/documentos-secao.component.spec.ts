@@ -131,14 +131,20 @@ describe('DocumentosSecaoComponent', () => {
       [{ ...APROVADOS[0], geradoPorIa: true }, APROVADOS[1]],
       [RASCUNHOS[0], { ...RASCUNHOS[1], geradoPorIa: true }],
     );
-    const ia = (n: 0 | 1) =>
+    const etiquetas = (n: 0 | 1) =>
       Array.from(secao(n).querySelectorAll('li')).map((li) =>
-        Array.from(li.querySelectorAll('app-pill')).map((p) =>
+        Array.from(li.querySelectorAll('app-status-dot, app-pill')).map((p) =>
           p.textContent?.replace(/\s+/g, ' ').trim(),
         ),
       );
-    expect(ia(0)).toEqual([['Aprovado', 'IA, gerado por inteligência artificial'], ['Aprovado']]);
-    expect(ia(1)).toEqual([['Rascunho'], ['Rascunho', 'IA, gerado por inteligência artificial']]);
+    expect(etiquetas(0)).toEqual([
+      ['Aprovado', 'IA, gerado por inteligência artificial'],
+      ['Aprovado'],
+    ]);
+    expect(etiquetas(1)).toEqual([
+      ['Rascunho'],
+      ['Rascunho', 'IA, gerado por inteligência artificial'],
+    ]);
   });
 
   it('duas chamadas em sequencia: aprovados, e so depois rascunhos; mostra carregando nas duas', async () => {
@@ -169,12 +175,12 @@ describe('DocumentosSecaoComponent', () => {
     const t = (li: Element) => li.textContent?.replace(/\s+/g, ' ');
     expect(pr.length).toBe(2);
     expect(t(pr[0])).toContain('Evolução da sessão de 02/11/2026');
-    expect(pr[0].querySelector('app-pill')?.textContent?.trim()).toBe('Aprovado');
+    expect(pr[0].querySelector('app-status-dot')?.textContent?.trim()).toBe('Aprovado');
     expect(t(pr[0])).toMatch(/Aprovado em 03\/11\/2026, \d{2}:\d{2}/);
     expect(t(pr[1])).toContain('Nota bruta sem data de sessão');
     expect(rs.length).toBe(2);
     expect(t(rs[0])).toContain('Anamnese da sessão de 31/10/2026');
-    expect(rs[0].querySelector('app-pill')?.textContent?.trim()).toBe('Rascunho');
+    expect(rs[0].querySelector('app-status-dot')?.textContent?.trim()).toBe('Rascunho');
     expect(t(rs[0])).toMatch(/Criado em 31\/10\/2026, \d{2}:\d{2}/);
     expect(secao(0).textContent).not.toContain('Rascunho');
     expect(secao(1).textContent).not.toContain('Aprovado');
@@ -192,8 +198,10 @@ describe('DocumentosSecaoComponent', () => {
   it('vazio de cada secao tem texto proprio', async () => {
     await montar('CONCEDIDO');
     await carregar([], []);
-    expect(texto('[data-teste="vazio-prontuario"]')).toBe('Nenhum documento aprovado ainda.');
-    expect(texto('[data-teste="vazio-rascunhos"]')).toBe('Nenhum rascunho.');
+    expect(texto('[data-teste="vazio-prontuario"]')).toBe(
+      'Nenhum documento aprovado ainda. Aprove um rascunho para ele entrar aqui.',
+    );
+    expect(texto('[data-teste="vazio-rascunhos"]')).toBe('Nenhum rascunho ainda. Crie o primeiro.');
     expect(el().querySelector('ul')).toBeNull();
   });
 

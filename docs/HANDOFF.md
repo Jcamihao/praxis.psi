@@ -76,6 +76,8 @@ Ideias aproveitadas do RecFlow, adaptadas à psicologia, SEM copiar código nem 
 
 **Design system (2026-12-21):** o padrão do app agora é o Manual de marca Praxis v4, resumido em `docs/DESIGN-SYSTEM-PRAXIS-V4.md` (item 87 de FEATURES). Substitui `docs/DESIGN-SYSTEM.md` e a paleta híbrida. Botão, raio do cartão e campo alinham ao sistema geral; navegação (menu lateral x pílula no topo) PENDENTE do dono. Migração do front é com o Claude Design.
 
+**Mensageria por e-mail (item 88, 2026-12-21):** adaptada da do praxis.rh (spec em `docs/superpowers/specs/2026-12-21-mensageria-email-design.md`). Back feito na branch `feat/mensageria-email`: Resend com fila cifrada por clínica, rotas ADMIN `GET /mensagens`, `POST /mensagens/reenviar` e `POST /mensagens/teste`, migration `20261221120000_mensagem_email` (RLS FORCE, sem DELETE para o app). Mesmo remetente e mesma chave do rh (a chave o dono coloca em `PRAXIS_RESEND_API_KEY`; nunca em repo). Limitações aceitas: sem trava por linha (dois envios simultâneos podem duplicar), `/mensagens/teste` sem rate limit, nenhum e-mail de consumidor ainda (itens 24, 47, 48, 65). Para aplicar no banco: `DATABASE_URL_OWNER=... npx prisma migrate deploy` em `backend/` (NÃO aplicado no banco de demonstração). Tela ADMIN: bloco 88 do `docs/PROMPT-TELAS.md`.
+
 **Estado:** nenhuma das features 80-86 começada; spec do 80 é o próximo passo. Branch de trabalho: nenhuma aberta (`develop`).
 
 ## 1. O que é o produto

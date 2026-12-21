@@ -34,7 +34,7 @@ Para cada feature: status do back, rotas disponíveis (método, caminho, corpo, 
 ---
 
 ## 88. Mensageria por e-mail (tela ADMIN "E-mails")
-**Status do back:** spec pronto (`docs/superpowers/specs/2026-12-21-mensageria-email-design.md`), código NÃO feito.
+**Status do back:** FEITO (branch `feat/mensageria-email`, 2026-12-21; revisado por Sonnet com mutantes). Rotas abaixo são as finais. Sem `PRAXIS_RESEND_API_KEY` no servidor o envio fica desligado e as mensagens ficam em FILA (a tela deve explicar isso). `POST /mensagens/reenviar` e o `GET` também ficam registrados na auditoria.
 **Rotas (só ADMIN, resposta com `Cache-Control: no-store`):**
 - `GET /mensagens` → lista (até 200): `{id, origem, destinatarioMascara, estado: FILA|ENVIADA|FALHA, tentativas, ultimoErro, criadoEm, enviadoEm}`. `origem` em M1: TESTE (depois RECUPERAR_SENHA, CONFIRMAR_EMAIL, CONVITE_EQUIPE, AVISO_LOGIN, CODIGO_ACESSO).
 - `POST /mensagens/reenviar` (sem corpo) → `{enviadas, falhas, puladas}`.

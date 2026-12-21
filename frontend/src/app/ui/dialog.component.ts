@@ -22,13 +22,21 @@ let proximoId = 0;
         </header>
         <div class="texto"><ng-content /></div>
         <footer>
-          <button app-button type="button" variant="secondary" (click)="cancelled.emit()">
+          <button
+            app-button
+            type="button"
+            variant="secondary"
+            [disabled]="busy()"
+            (click)="cancelled.emit()"
+          >
             {{ cancelLabel() }}
           </button>
           <button
             app-button
             type="button"
             [variant]="destructive() ? 'dark' : 'primary'"
+            [loading]="busy()"
+            [disabled]="confirmDisabled()"
             (click)="confirmed.emit()"
           >
             {{ confirmLabel() }}
@@ -117,6 +125,10 @@ export class DialogComponent {
   readonly confirmLabel = input.required<string>();
   readonly cancelLabel = input('Voltar');
   readonly destructive = input(false);
+  // Confirmar fica inativo ate a pessoa fazer o que o dialogo pede (ex.: digitar o nome); "busy" = a
+  // acao esta em andamento (confirmar mostra o carregando e Voltar fica inativo).
+  readonly confirmDisabled = input(false);
+  readonly busy = input(false);
   readonly confirmed = output<void>();
   readonly cancelled = output<void>();
 

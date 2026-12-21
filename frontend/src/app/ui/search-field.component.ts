@@ -2,7 +2,8 @@ import { Component, input, model } from '@angular/core';
 import { Search } from 'lucide-angular';
 import { IconComponent } from './icon.component';
 
-// Busca em pilula (brandbook): 46px, fundo branco, lupa de 16px. O nome acessivel vem de "label".
+// Busca em pilula (brandbook): 46px, fundo branco, lupa de 16px. O nome acessivel vem de "label". Sem
+// autocompletar, corretor nem maiuscula automatica: o que se busca pode ser nome de paciente.
 @Component({
   selector: 'app-search-field',
   imports: [IconComponent],
@@ -11,6 +12,9 @@ import { IconComponent } from './icon.component';
     <input
       type="search"
       [attr.aria-label]="label()"
+      autocomplete="off"
+      spellcheck="false"
+      autocapitalize="off"
       [placeholder]="placeholder()"
       [value]="value()"
       (input)="value.set($any($event.target).value)"

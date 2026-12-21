@@ -9,6 +9,8 @@ import { DialogComponent } from './dialog.component';
     title="Cancelar admissao"
     confirmLabel="Cancelar admissao"
     [destructive]="true"
+    [confirmDisabled]="desativado()"
+    [busy]="ocupado()"
     (confirmed)="confirmou = confirmou + 1"
     (cancelled)="cancelou = cancelou + 1"
     >Tem certeza? O link do candidato para de funcionar.</app-dialog
@@ -16,6 +18,8 @@ import { DialogComponent } from './dialog.component';
 })
 class Host {
   aberto = signal(false);
+  desativado = signal(false);
+  ocupado = signal(false);
   confirmou = 0;
   cancelou = 0;
 }
@@ -56,6 +60,23 @@ describe('DialogComponent', () => {
     (f.nativeElement.querySelector('.fechar') as HTMLButtonElement).click();
     caixa.dispatchEvent(new Event('cancel', { cancelable: true }));
     expect(f.componentInstance.cancelou).toBe(3);
+  });
+
+  it('confirmDisabled desativa so o confirmar; busy mostra o carregando e desativa Voltar', async () => {
+    const { f } = await montar();
+    f.componentInstance.aberto.set(true);
+    f.componentInstance.desativado.set(true);
+    await f.whenStable();
+    const [voltar, confirmar] = Array.from(
+      f.nativeElement.querySelectorAll('footer button'),
+    ) as HTMLButtonElement[];
+    expect(confirmar.disabled).toBeTrue();
+    expect(voltar.disabled).toBeFalse();
+    f.componentInstance.desativado.set(false);
+    f.componentInstance.ocupado.set(true);
+    await f.whenStable();
+    expect(confirmar.getAttribute('aria-busy')).toBe('true');
+    expect(voltar.disabled).toBeTrue();
   });
 
   it('botao de fechar tem nome acessivel', async () => {

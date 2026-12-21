@@ -11,7 +11,7 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ArrowLeft, CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
+import { ArrowLeft, Lock } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
 import { AGORA, descarteUrgente, textoDescarte } from '../core/descarte';
 import { detectarDados } from '../core/dados-identificaveis';
@@ -29,16 +29,22 @@ import { dataBr } from '../pacientes/pacientes.page';
 import { PacientesService } from '../pacientes/pacientes.service';
 import { IaCartaoComponent } from '../ia/ia-cartao.component';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { PillComponent } from '../ui/pill.component';
+import { StatusDotComponent } from '../ui/status-dot.component';
 import { AvisoIdentificacaoComponent } from './aviso-identificacao.component';
 import {
   AtualizacaoDocumento,
   Documento,
   DocumentosService,
+  FORMA_STATUS,
   LIMITE_CONTEUDO,
   ROTULO_STATUS,
   ROTULO_TIPO,
-  TOM_STATUS,
   TipoDocumento,
 } from './documentos.service';
 
@@ -61,10 +67,15 @@ interface Original {
   selector: 'app-documento-leitura-page',
   imports: [
     ReactiveFormsModule,
-    LucideAngularModule,
     RouterLink,
     ButtonComponent,
+    CardComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    IconComponent,
+    NoticeComponent,
     PillComponent,
+    StatusDotComponent,
     AvisoIdentificacaoComponent,
     IaCartaoComponent,
   ],
@@ -72,7 +83,7 @@ interface Original {
   styleUrl: './documento-leitura.page.scss',
 })
 export class DocumentoLeituraPage implements OnDestroy {
-  readonly icones = { ArrowLeft, CircleAlert, CircleCheck };
+  readonly icones = { ArrowLeft, Lock };
   private readonly servico = inject(DocumentosService);
   private readonly pacientes = inject(PacientesService);
   private readonly router = inject(Router);
@@ -85,7 +96,7 @@ export class DocumentoLeituraPage implements OnDestroy {
   readonly dataHora = dataHoraBr;
   readonly tipo = ROTULO_TIPO;
   readonly status = ROTULO_STATUS;
-  readonly tom = TOM_STATUS;
+  readonly forma = FORMA_STATUS;
   readonly limite = LIMITE_CONTEUDO.toLocaleString('pt-BR');
   readonly hoje = hojeLocal();
   readonly documento = signal<Documento | null>(null);

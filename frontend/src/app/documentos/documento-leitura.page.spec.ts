@@ -116,10 +116,10 @@ describe('DocumentoLeituraPage', () => {
       await flush(r, RASCUNHO);
     });
 
-    it('mostra tipo, status em pill com texto, data da sessao e criado em', async () => {
+    it('mostra tipo, status por ponto com texto, data da sessao e criado em', async () => {
       await montar(RASCUNHO);
       expect(texto('h1')).toBe('Evolução');
-      expect(texto('app-pill')).toBe('Rascunho');
+      expect(texto('app-status-dot')).toBe('Rascunho');
       const dd = Array.from(el().querySelectorAll('dl > div')).map((d) => ({
         dt: d.querySelector('dt')?.textContent,
         dd: d.querySelector('dd')?.textContent?.trim(),
@@ -495,7 +495,7 @@ describe('DocumentoLeituraPage', () => {
       expect(texto('[data-teste="faixa-ia"]')).toBe(
         'Rascunho gerado por IA. Revise antes de aprovar.',
       );
-      const pills = Array.from(el().querySelectorAll('app-pill')).map((p) =>
+      const pills = Array.from(el().querySelectorAll('app-status-dot, app-pill')).map((p) =>
         p.textContent?.replace(/\s+/g, ' ').trim(),
       );
       expect(pills).toEqual(['Rascunho', 'IA, gerado por inteligência artificial']);
@@ -517,7 +517,7 @@ describe('DocumentoLeituraPage', () => {
     it('aprovado gerado por IA: sem a faixa de revisao (ja foi revisado), pill IA fica', async () => {
       await montar({ ...APROVADO, geradoPorIa: true });
       expect(el().querySelector('[data-teste="faixa-ia"]')).toBeNull();
-      expect(el().querySelectorAll('app-pill').length).toBe(2);
+      expect(el().querySelectorAll('app-status-dot, app-pill').length).toBe(2);
     });
 
     it('nota bruta mostra o cartao Gerar com IA (que consulta o uso); outros tipos nao', async () => {
@@ -589,7 +589,7 @@ describe('DocumentoLeituraPage', () => {
       expect(el().querySelector('[data-teste="confirmacao"]')).toBeNull();
       expect(texto('[data-teste="mensagem"]')).toBe('Documento aprovado.');
       expect(texto('[data-teste="faixa"]')).toMatch(/^Aprovado em 04\/11\/2026, \d{2}:\d{2}\./);
-      expect(texto('app-pill')).toBe('Aprovado');
+      expect(texto('app-status-dot')).toBe('Aprovado');
       expect(botao('Editar')).toBeNull();
       expect(botao('Aprovar documento')).toBeNull();
       expect(el().querySelector('textarea, input, select, form')).toBeNull();
@@ -649,7 +649,7 @@ describe('DocumentoLeituraPage', () => {
       expect(texto('[data-teste="erro-geral"]')).not.toBe('');
       expect(el().querySelector('[data-teste="confirmacao"]')).toBeNull();
       expect(botao('Aprovar documento')).not.toBeNull();
-      expect(texto('app-pill')).toBe('Rascunho');
+      expect(texto('app-status-dot')).toBe('Rascunho');
     });
 
     it('nao aprova durante a edicao (botao some enquanto edita)', async () => {

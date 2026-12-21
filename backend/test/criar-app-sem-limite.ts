@@ -4,6 +4,10 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module';
 import { configurarApp, OPCOES_APP } from '../src/configurar-app';
 import { IA_CONFIG, type IaConfig, lerConfigIa } from '../src/ia/ia.config';
+import {
+  TRANSPORTE_EMAIL,
+  type TransporteEmail,
+} from '../src/mensageria/transporte';
 import { LimiteTentativasGuard } from '../src/limite-tentativas/limite-tentativas.guard';
 import { TenantPrismaService } from '../src/prisma/tenant-prisma.service';
 import { apagarClinicas as apagarClinicasComoOwner } from './acesso-owner';
@@ -24,6 +28,8 @@ export async function criarApp(
     tenant?: object;
     // Ajusta so a config da IA (ex.: timeoutMs curto); o resto vem do env, como no boot.
     ia?: Partial<IaConfig>;
+    // Troca o transporte de e-mail (sem rede): o padrao vem do env, como no boot.
+    transporteEmail?: TransporteEmail;
   } = {},
 ) {
   let b = Test.createTestingModule({
@@ -38,6 +44,9 @@ export async function criarApp(
     b = b
       .overrideProvider(IA_CONFIG)
       .useFactory({ factory: () => ({ ...lerConfigIa(), ...ia }) });
+  }
+  if (opcoes.transporteEmail) {
+    b = b.overrideProvider(TRANSPORTE_EMAIL).useValue(opcoes.transporteEmail);
   }
   if (opcoes.semLimite) {
     b = b
@@ -58,6 +67,7 @@ export function criarAppSemLimite(
     logger?: LoggerService;
     controllers?: Type[];
     ia?: Partial<IaConfig>;
+    transporteEmail?: TransporteEmail;
   } = {},
 ) {
   return criarApp({ ...opcoes, semLimite: true });

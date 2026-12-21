@@ -103,6 +103,8 @@ export async function apagarClinicas(ids: string[]) {
       );
     }
     await comoOwner(id, async (tx) => {
+      // Outbox de e-mail (mensageria): FK RESTRICT para Clinica, sem DELETE para o app.
+      await tx.mensagemEmail.deleteMany({ where: { clinicaId: id } });
       await tx.psicologo.deleteMany({ where: { clinicaId: id } });
       await tx.clinica.deleteMany({ where: { id } });
     });

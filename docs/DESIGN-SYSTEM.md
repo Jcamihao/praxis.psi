@@ -1,3 +1,5 @@
+> **SUPERADO em 2026-12-21:** o design system padrão agora é `docs/DESIGN-SYSTEM-PRAXIS-V4.md` (Manual de marca Praxis v4). Este arquivo fica só como histórico.
+
 # Design system do app (fonte: dono, 2026-10-31)
 
 Veio de um design system chamado "intelly" (dashboard de agenda para clinicos), colado pelo dono em 2026-10-31 como o design system do praxis.psi. Valores medidos de UMA captura de tela da tela Schedule; nao havia codigo, Figma nem fontes. Este arquivo e a FONTE para o visual do front (substitui a identidade verde-petroleo/papel criada na Fase 1).

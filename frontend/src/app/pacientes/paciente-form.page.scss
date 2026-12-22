@@ -41,18 +41,6 @@
   margin: 0;
   color: var(--text-2);
 }
-.formulario app-notice {
-  width: 100%;
-}
-.campo-data {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
-  input {
-    flex: 1 1 12rem;
-  }
-}
 .dialogo-corpo {
   display: grid;
   gap: var(--space-3);
@@ -74,9 +62,6 @@
   align-items: start;
   width: 100%;
 }
-.paciente-grade-novo {
-  max-width: 44rem;
-}
 .paciente-col,
 .paciente-rodape {
   display: grid;
@@ -85,7 +70,7 @@
   min-width: 0;
 }
 @container (min-width: 60rem) {
-  .paciente-grade:not(.paciente-grade-novo) {
+  .paciente-grade {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .paciente-rodape {

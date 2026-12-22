@@ -8,18 +8,20 @@
       </p>
     </div>
     @if (lista()?.length) {
-      <a app-button routerLink="/pacientes/novo" [icon]="icones.UserPlus">Novo paciente</a>
+      <button app-button type="button" [icon]="icones.UserPlus" (click)="abrirNovo()">
+        Novo paciente
+      </button>
     }
   </div>
 
   <div class="aviso-regiao" aria-live="polite">
-    @if (aviso() === 'criado') {
+    @if (avisoAtual() === 'criado') {
       <app-notice tone="success" data-teste="aviso">Paciente cadastrado.</app-notice>
-    } @else if (aviso() === 'nao-encontrado') {
+    } @else if (avisoAtual() === 'nao-encontrado') {
       <app-notice tone="error" data-teste="aviso">Paciente não encontrado.</app-notice>
-    } @else if (aviso() === 'excluido') {
+    } @else if (avisoAtual() === 'excluido') {
       <app-notice tone="success" data-teste="aviso">Paciente excluído.</app-notice>
-    } @else if (aviso() === 'nao-encontrado-exclusao') {
+    } @else if (avisoAtual() === 'nao-encontrado-exclusao') {
       <app-notice tone="error" data-teste="aviso">
         Paciente não encontrado. Ele pode já ter sido excluído.
       </app-notice>
@@ -188,7 +190,9 @@
       } @else {
         <app-empty-state data-teste="vazio" message="Nenhum paciente ainda. Cadastre o primeiro.">
           <p class="vazio-apoio">Basta o nome; o resto é opcional.</p>
-          <a app-button routerLink="/pacientes/novo" [icon]="icones.UserPlus">Novo paciente</a>
+          <button app-button type="button" [icon]="icones.UserPlus" (click)="abrirNovo()">
+            Novo paciente
+          </button>
         </app-empty-state>
       }
     } @else if (erroLista()) {
@@ -200,4 +204,28 @@
       <p class="pacientes-carregando" role="status">Carregando os pacientes…</p>
     }
   </section>
+
+  @if (novoAberto()) {
+    <app-dialog
+      data-teste="dialogo-novo"
+      title="Novo paciente"
+      cancelLabel="Cancelar"
+      [open]="true"
+      [wide]="true"
+      [busy]="criando()"
+      [confirmLabel]="criando() ? 'Salvando…' : 'Cadastrar paciente'"
+      (confirmed)="confirmarNovo()"
+      (cancelled)="fecharNovo()"
+    >
+      <p class="novo-lead">
+        Só o nome é obrigatório. Os dados ficam guardados cifrados e só você os vê.
+      </p>
+      <app-paciente-dados-form
+        [comBotao]="false"
+        [enviando]="criando()"
+        [erroGeral]="erroNovo()"
+        (salvar)="criar($event)"
+      />
+    </app-dialog>
+  }
 </div>

@@ -127,7 +127,7 @@ describe('InicioPage', () => {
   it('atalhos para novo paciente e para a lista', async () => {
     await responde(LISTA);
     const atalhos = el().querySelector('[aria-labelledby="titulo-atalhos"]') as HTMLElement;
-    const novo = atalhos.querySelector<HTMLAnchorElement>('a[href="/pacientes/novo"]');
+    const novo = atalhos.querySelector<HTMLAnchorElement>('a[href="/pacientes?novo=1"]');
     const ver = atalhos.querySelector<HTMLAnchorElement>('a[href="/pacientes"]');
     expect(novo?.textContent?.trim()).toBe('Novo paciente');
     expect(ver?.textContent?.trim()).toBe('Ver pacientes');
@@ -196,7 +196,9 @@ describe('InicioPage', () => {
       'Registre o consentimento (ou envie o termo por link).',
       'Escreva a nota da sessão como rascunho e aprove quando estiver pronta.',
     ]);
-    const botao = el().querySelector<HTMLAnchorElement>('a[href="/pacientes/novo"][data-variant]');
+    const botao = el().querySelector<HTMLAnchorElement>(
+      'a[href="/pacientes?novo=1"][data-variant]',
+    );
     expect(botao?.textContent?.trim()).toBe('Cadastrar primeiro paciente');
     expect(el().querySelector('[data-teste="resumo"]')).toBeNull();
     expect(el().querySelector('[data-teste="recentes"]')).toBeNull();
@@ -209,7 +211,7 @@ describe('InicioPage', () => {
     );
     expect(el().querySelector('[data-teste="resumo"]')).toBeNull();
     // Carregando tambem nao deixa a tela em branco: os atalhos seguem na tela.
-    expect(el().querySelector('a[href="/pacientes/novo"]')).not.toBeNull();
+    expect(el().querySelector('a[href="/pacientes?novo=1"]')).not.toBeNull();
     ctrl.expectOne('/api/pacientes').flush([]);
   });
 
@@ -276,7 +278,7 @@ describe('InicioPage', () => {
   it('estado vazio nao repete o atalho de novo paciente (so o botao do passo a passo)', async () => {
     await responde([]);
     expect(el().querySelector('[aria-labelledby="titulo-atalhos"]')).toBeNull();
-    expect(el().querySelectorAll('a[href="/pacientes/novo"]').length).toBe(1);
+    expect(el().querySelectorAll('a[href="/pacientes?novo=1"]').length).toBe(1);
   });
 
   it('lista com 500 pacientes nao quebra e mostra so os 5 recentes', async () => {

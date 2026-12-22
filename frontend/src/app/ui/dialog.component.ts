@@ -12,7 +12,13 @@ let proximoId = 0;
   selector: 'app-dialog',
   imports: [ButtonComponent, IconComponent],
   template: `
-    <dialog #caixa [attr.aria-labelledby]="tituloId" closedby="any" (cancel)="pedirFechar($event)">
+    <dialog
+      #caixa
+      [attr.aria-labelledby]="tituloId"
+      [class.largo]="wide()"
+      closedby="any"
+      (cancel)="pedirFechar($event)"
+    >
       <div class="corpo">
         <header>
           <h2 [id]="tituloId">{{ title() }}<span aria-hidden="true">.</span></h2>
@@ -53,6 +59,9 @@ let proximoId = 0;
       background: var(--surface-card);
       border: 0;
       border-radius: var(--radius-modal);
+    }
+    dialog.largo {
+      width: min(640px, calc(100vw - 32px));
     }
     dialog::backdrop {
       background: var(--scrim);
@@ -125,6 +134,8 @@ export class DialogComponent {
   readonly confirmLabel = input.required<string>();
   readonly cancelLabel = input('Voltar');
   readonly destructive = input(false);
+  // Mais largo (640px) para conteudo em duas colunas, como um formulario curto.
+  readonly wide = input(false);
   // Confirmar fica inativo ate a pessoa fazer o que o dialogo pede (ex.: digitar o nome); "busy" = a
   // acao esta em andamento (confirmar mostra o carregando e Voltar fica inativo).
   readonly confirmDisabled = input(false);

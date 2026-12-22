@@ -2,7 +2,7 @@
   <a class="paciente-voltar" routerLink="/pacientes">
     <app-icon [name]="icones.ArrowLeft" />Pacientes
   </a>
-  <h1>{{ id ? 'Paciente' : 'Novo paciente' }}</h1>
+  <h1>Paciente</h1>
   @if (avisoDetalhe; as a) {
     <app-notice [tone]="a.ok ? 'success' : 'error'" data-teste="aviso">{{ a.texto }}</app-notice>
   }
@@ -13,205 +13,108 @@
     <app-error-state
       class="paciente-falha"
       message="Não foi possível carregar o paciente. Confira sua conexão."
-      (retry)="carregar(id!)"
+      (retry)="carregar(id)"
     />
   } @else {
-    <div class="paciente-grade" [class.paciente-grade-novo]="!id">
+    <div class="paciente-grade">
       <div class="paciente-col">
         <app-card>
           <section class="paciente-secao" aria-label="Dados do paciente">
             <p class="paciente-lead">
-              @if (id) {
-                Para remover o nascimento, o telefone ou o e-mail, esvazie o campo e salve.
-              } @else {
-                Só o nome é obrigatório. Os dados ficam guardados cifrados e só você os vê.
-              }
+              Para remover o nascimento, o telefone ou o e-mail, esvazie o campo e salve.
             </p>
 
-            <form
-              class="formulario formulario-campos"
-              [formGroup]="form"
-              (ngSubmit)="salvar()"
-              novalidate
-            >
-              <div class="aviso-regiao" aria-live="polite">
-                @if (erroGeral()) {
-                  <app-notice tone="error" data-teste="erro-geral">{{ erroGeral() }}</app-notice>
-                }
-                @if (confirmacao()) {
-                  <app-notice tone="success" data-teste="confirmacao">{{
-                    confirmacao()
-                  }}</app-notice>
-                }
-              </div>
-
-              <app-field label="Nome" controlId="pc-nome" [error]="erro('nome')">
-                <input
-                  id="pc-nome"
-                  type="text"
-                  formControlName="nome"
-                  autocomplete="off"
-                  [attr.aria-invalid]="erro('nome') ? 'true' : null"
-                  [attr.aria-describedby]="erro('nome') ? 'pc-nome-erro' : null"
-                />
-              </app-field>
-
-              <app-field
-                label="Data de nascimento (opcional)"
-                controlId="pc-nascimento"
-                [error]="erro('nascimento')"
-              >
-                <div class="campo-data">
-                  <input
-                    id="pc-nascimento"
-                    type="date"
-                    formControlName="nascimento"
-                    min="1900-01-01"
-                    [max]="hoje"
-                    [attr.aria-invalid]="erro('nascimento') ? 'true' : null"
-                    [attr.aria-describedby]="erro('nascimento') ? 'pc-nascimento-erro' : null"
-                  />
-                  @if (form.controls.nascimento.value) {
-                    <button
-                      app-button
-                      type="button"
-                      variant="secondary"
-                      (click)="limparNascimento()"
-                    >
-                      Limpar data
-                    </button>
-                  }
-                </div>
-              </app-field>
-
-              <app-field
-                label="Telefone (opcional)"
-                controlId="pc-telefone"
-                [error]="erro('telefone')"
-              >
-                <input
-                  id="pc-telefone"
-                  type="tel"
-                  formControlName="telefone"
-                  autocomplete="off"
-                  inputmode="tel"
-                  [attr.aria-invalid]="erro('telefone') ? 'true' : null"
-                  [attr.aria-describedby]="erro('telefone') ? 'pc-telefone-erro' : null"
-                />
-              </app-field>
-
-              <app-field label="E-mail (opcional)" controlId="pc-email" [error]="erro('email')">
-                <input
-                  id="pc-email"
-                  type="email"
-                  formControlName="email"
-                  autocomplete="off"
-                  inputmode="email"
-                  spellcheck="false"
-                  [attr.aria-invalid]="erro('email') ? 'true' : null"
-                  [attr.aria-describedby]="erro('email') ? 'pc-email-erro' : null"
-                />
-              </app-field>
-
-              <button
-                app-button
-                type="submit"
-                full
-                [size]="52"
-                [variant]="enviando() ? 'progress' : 'primary'"
-                [disabled]="enviando()"
-              >
-                {{ enviando() ? 'Salvando…' : id ? 'Salvar alterações' : 'Cadastrar paciente' }}
-              </button>
-            </form>
+            <app-paciente-dados-form
+              [paciente]="paciente()"
+              [enviando]="enviando()"
+              [erroGeral]="erroGeral()"
+              [confirmacao]="confirmacao()"
+              (salvar)="salvar($event)"
+            />
           </section>
         </app-card>
 
-        @if (id) {
-          <app-consentimento-card [pacienteId]="id" (estadoMudou)="consentimento.set($event)" />
+        <app-consentimento-card [pacienteId]="id" (estadoMudou)="consentimento.set($event)" />
+      </div>
+      <div class="paciente-col">
+        <app-card>
+          <section class="paciente-secao" aria-labelledby="pc-linha-titulo">
+            <h2 id="pc-linha-titulo">Linha do tempo</h2>
+            <p class="paciente-lead">
+              Veja em ordem cronológica o cadastro, o consentimento, os termos enviados e os
+              documentos.
+            </p>
+            <a app-button variant="secondary" [routerLink]="['/pacientes', id, 'linha-do-tempo']"
+              >Abrir linha do tempo</a
+            >
+          </section>
+        </app-card>
+        @if (consentimento(); as c) {
+          <app-documentos-secao
+            [pacienteId]="id"
+            [consentimento]="c"
+            (carregada)="documentosCarregados.set(true)"
+          />
+          @if (documentosCarregados()) {
+            <app-pedidos-ia-secao [pacienteId]="id" />
+          }
         }
       </div>
-      @if (id) {
-        <div class="paciente-col">
-          <app-card>
-            <section class="paciente-secao" aria-labelledby="pc-linha-titulo">
-              <h2 id="pc-linha-titulo">Linha do tempo</h2>
-              <p class="paciente-lead">
-                Veja em ordem cronológica o cadastro, o consentimento, os termos enviados e os
-                documentos.
-              </p>
-              <a app-button variant="secondary" [routerLink]="['/pacientes', id, 'linha-do-tempo']"
-                >Abrir linha do tempo</a
-              >
-            </section>
-          </app-card>
-          @if (consentimento(); as c) {
-            <app-documentos-secao
-              [pacienteId]="id"
-              [consentimento]="c"
-              (carregada)="documentosCarregados.set(true)"
-            />
-            @if (documentosCarregados()) {
-              <app-pedidos-ia-secao [pacienteId]="id" />
+      <div class="paciente-rodape">
+        <app-card>
+          <section class="paciente-secao" aria-labelledby="pc-exportar-titulo">
+            <h2 id="pc-exportar-titulo">Baixar dados do paciente</h2>
+            <p class="paciente-lead">
+              O arquivo traz os dados do paciente, os consentimentos, os documentos com o texto
+              completo e os convites de consentimento. Não entram as gerações de IA nem o registro
+              de acessos do sistema.
+            </p>
+            <app-notice tone="serious">
+              O arquivo não é cifrado. Guarde em local seguro e apague quando não precisar mais.
+            </app-notice>
+            <button
+              app-button
+              type="button"
+              variant="secondary"
+              id="pc-exportar-abrir"
+              data-teste="exportar-abrir"
+              aria-haspopup="dialog"
+              [icon]="icones.Download"
+              [attr.aria-expanded]="confirmandoExportacao()"
+              (click)="pedirExportacao()"
+            >
+              Baixar dados (JSON)
+            </button>
+
+            @if (sucessoExportacao()) {
+              <app-notice tone="success" data-teste="sucesso-exportar">{{
+                sucessoExportacao()
+              }}</app-notice>
             }
-          }
-        </div>
-        <div class="paciente-rodape">
-          <app-card>
-            <section class="paciente-secao" aria-labelledby="pc-exportar-titulo">
-              <h2 id="pc-exportar-titulo">Baixar dados do paciente</h2>
-              <p class="paciente-lead">
-                O arquivo traz os dados do paciente, os consentimentos, os documentos com o texto
-                completo e os convites de consentimento. Não entram as gerações de IA nem o registro
-                de acessos do sistema.
-              </p>
-              <app-notice tone="serious">
-                O arquivo não é cifrado. Guarde em local seguro e apague quando não precisar mais.
-              </app-notice>
-              <button
-                app-button
-                type="button"
-                variant="secondary"
-                id="pc-exportar-abrir"
-                data-teste="exportar-abrir"
-                aria-haspopup="dialog"
-                [icon]="icones.Download"
-                [attr.aria-expanded]="confirmandoExportacao()"
-                (click)="pedirExportacao()"
-              >
-                Baixar dados (JSON)
-              </button>
+          </section>
+        </app-card>
 
-              @if (sucessoExportacao()) {
-                <app-notice tone="success" data-teste="sucesso-exportar">{{
-                  sucessoExportacao()
-                }}</app-notice>
-              }
-            </section>
-          </app-card>
-
-          <app-card>
-            <section class="paciente-secao" aria-labelledby="pc-perigo-titulo">
-              <h2 id="pc-perigo-titulo">Excluir paciente</h2>
-              <app-notice tone="serious">
-                Apaga os dados pessoais e o conteúdo dos documentos. Não dá para desfazer.
-              </app-notice>
-              <button
-                app-button
-                type="button"
-                variant="secondary"
-                id="pc-excluir-abrir"
-                data-teste="excluir-abrir"
-                aria-haspopup="dialog"
-                [attr.aria-expanded]="confirmandoExclusao()"
-                (click)="pedirExclusao()"
-              >
-                Excluir paciente
-              </button>
-            </section>
-          </app-card>
-        </div>
-      }
+        <app-card>
+          <section class="paciente-secao" aria-labelledby="pc-perigo-titulo">
+            <h2 id="pc-perigo-titulo">Excluir paciente</h2>
+            <app-notice tone="serious">
+              Apaga os dados pessoais e o conteúdo dos documentos. Não dá para desfazer.
+            </app-notice>
+            <button
+              app-button
+              type="button"
+              variant="secondary"
+              id="pc-excluir-abrir"
+              data-teste="excluir-abrir"
+              aria-haspopup="dialog"
+              [attr.aria-expanded]="confirmandoExclusao()"
+              (click)="pedirExclusao()"
+            >
+              Excluir paciente
+            </button>
+          </section>
+        </app-card>
+      </div>
     </div>
   }
 

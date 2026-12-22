@@ -1,0 +1,49 @@
+// Uma coluna por padrao; duas (nome | nascimento, telefone | e-mail) so com mais de 640px de tela E
+// 28rem de largura no proprio formulario (cartao da ficha ou dialogo). Campos ocupam a coluna toda.
+:host {
+  display: block;
+  width: 100%;
+  container-type: inline-size;
+}
+.dados {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.aviso-regiao {
+  grid-column: 1 / -1;
+  &:empty {
+    display: none;
+  }
+  app-notice {
+    width: 100%;
+  }
+}
+.campo-data {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  input {
+    flex: 1 1 12rem;
+  }
+}
+.rodape {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+  button {
+    width: 100%;
+  }
+}
+@media (min-width: 40.0625rem) {
+  @container (min-width: 28rem) {
+    .dados {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rodape button {
+      width: auto;
+    }
+  }
+}

@@ -44,7 +44,7 @@
         <li>Registre o consentimento (ou envie o termo por link).</li>
         <li>Escreva a nota da sessão como rascunho e aprove quando estiver pronta.</li>
       </ol>
-      <a app-button routerLink="/pacientes/novo" [icon]="icones.UserPlus">
+      <a app-button routerLink="/pacientes" [queryParams]="{ novo: 1 }" [icon]="icones.UserPlus">
         Cadastrar primeiro paciente
       </a>
     </app-empty-state>
@@ -63,7 +63,9 @@
     <app-card class="bloco" role="region" aria-labelledby="titulo-atalhos">
       <h2 id="titulo-atalhos">Atalhos</h2>
       <div class="atalhos">
-        <a app-button routerLink="/pacientes/novo" [icon]="icones.UserPlus">Novo paciente</a>
+        <a app-button routerLink="/pacientes" [queryParams]="{ novo: 1 }" [icon]="icones.UserPlus"
+          >Novo paciente</a
+        >
         <a app-button variant="secondary" routerLink="/pacientes" [icon]="icones.Users">
           Ver pacientes
         </a>

@@ -21,6 +21,10 @@
   margin: 0;
   color: var(--text-2);
 }
+.novo-lead {
+  margin: 0 0 var(--space-4);
+  color: var(--text-2);
+}
 .aviso-regiao:empty {
   display: none;
 }

@@ -1,4 +1,5 @@
-import { Routes } from '@angular/router';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
 import { adminGuard } from './core/admin.guard';
 import { authGuard } from './core/auth.guard';
 import { senhaProvisoriaGuard } from './core/senha-provisoria.guard';
@@ -50,8 +51,8 @@ export const routes: Routes = [
       },
       {
         path: 'pacientes/novo',
-        loadComponent: () =>
-          import('./pacientes/paciente-form.page').then((m) => m.PacienteFormPage),
+        redirectTo: () =>
+          inject(Router).createUrlTree(['/pacientes'], { queryParams: { novo: 1 } }),
       },
       {
         path: 'pacientes/:id/documentos/novo',

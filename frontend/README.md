@@ -208,7 +208,7 @@ Contas criadas em `/equipe` nascem com senha provisoria (como no back real).
 
 ## Visual
 
-Fonte do visual: `docs/DESIGN-SYSTEM.md` (design system "intelly"). Tokens em
+Fonte do visual: `docs/DESIGN-SYSTEM-PRAXIS-V4.md` (Manual de marca Praxis v4). Tokens em
 `src/styles/tokens.scss`, componentes em `src/app/ui/`. A fonte da marca (Red Hat Text e Red Hat Display) vem dos pacotes
 `@fontsource/red-hat-text` (400/500/600/700) e `@fontsource/red-hat-display` (700/900), subset latin, entram pelo `styles` do `angular.json` e os
 icones do `lucide-angular` (importados um a um): nenhuma requisicao sai de localhost.
@@ -266,6 +266,6 @@ src/
     ui/        componentes do design system: button, icon-button, pill, nav-item, avatar
     pages/     login, cadastro, equipe (so ADMIN), trocar-senha, inicio (placeholder)
     app.routes.ts   rotas com lazy loading (loadComponent)
-  styles/tokens.scss   tokens do design system intelly (docs/DESIGN-SYSTEM.md), CSS custom properties
+  styles/tokens.scss   tokens do design system Praxis v4 (docs/DESIGN-SYSTEM-PRAXIS-V4.md), CSS custom properties
   styles.scss          estilos globais
 ```

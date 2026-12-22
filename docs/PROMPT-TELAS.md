@@ -4,7 +4,7 @@ Arquivo vivo. O agente de código faz só o BACK do praxis.psi. Toda mudança qu
 
 ## Contexto fixo (vale para toda tela)
 - Front: Angular 20, componentes standalone, Signals, zoneless. Pasta `frontend/`.
-- Visual: `docs/DESIGN-SYSTEM.md` e `frontend/src/styles/tokens.scss`. Paleta híbrida da marca praxis: neutros claros, menu preto `#0B0B0C`, azul `#38B6FF` só em ação. Texto sobre o azul é SEMPRE preto (branco reprova contraste). Fonte Red Hat Display e Red Hat Text auto-hospedadas. Ícones Lucide por npm. Nada de CDN.
+- Visual: `docs/DESIGN-SYSTEM-PRAXIS-V4.md` e `frontend/src/styles/tokens.scss` (Manual de marca Praxis v4; desvios em `docs/DESVIOS-DO-DESIGN.md`). Botão primário azul `#38B6FF` com texto preto, menu lateral preto `#0B0B0C`. Texto sobre o azul é SEMPRE preto (branco reprova contraste). Fonte Red Hat Display e Red Hat Text auto-hospedadas. Ícones Lucide por npm. Nada de CDN.
 - Sigilo: nunca pôr texto clínico em URL, storage do navegador, console ou log. Nada de `innerHTML`. Sessão em cookie httpOnly com CSRF.
 - Telas do app (psicólogo) usam a skill `impeccable`. Telas públicas do paciente: simples, celular primeiro, sem login, sem dado do psicólogo exposto.
 - Estados obrigatórios em toda tela: carregando, vazio, erro (inclui 503 "muita demanda"), sucesso.

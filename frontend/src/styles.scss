@@ -22,12 +22,12 @@ body {
 }
 
 ::selection {
-  background: var(--pink-200);
-  color: var(--l-ink-900);
+  background: var(--pastel-pink);
+  color: var(--praxis-black);
 }
 
 h1 {
-  margin: 0 0 var(--l-space-3);
+  margin: 0 0 var(--space-2);
   font-family: var(--font-display);
   font-size: var(--fs-titulo);
   font-weight: 900;
@@ -48,7 +48,7 @@ h2 {
 }
 
 a {
-  color: var(--text-primary);
+  color: var(--text-1);
   font-weight: var(--fw-medium);
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
@@ -186,7 +186,7 @@ a:hover {
   line-height: 1.25rem;
 }
 .formulario [app-button] {
-  margin-top: var(--l-space-3);
+  margin-top: var(--space-2);
 }
 // Formulario de campos app-field: o erro so ocupa espaco quando aparece, entao o respiro vem do gap.
 .formulario-campos {

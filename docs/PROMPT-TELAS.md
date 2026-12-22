@@ -10,6 +10,10 @@ Arquivo vivo. O agente de código faz só o BACK do praxis.psi. Toda mudança qu
 - Estados obrigatórios em toda tela: carregando, vazio, erro (inclui 503 "muita demanda"), sucesso.
 - Acessibilidade: contraste AA, foco visível, alvo de toque grande no celular.
 
+## Estados obrigatorios (vale para toda tela e componente novo)
+Desenhe cada tela em TODOS os estados, nao so com dados: carregando (esqueleto), vazio (com a proxima acao), erro (sem vermelho, com tentar de novo), com poucos dados, com muitos dados (lista longa, nome longo), sem permissao, bloqueado/desabilitado (com o motivo visivel), salvando e sucesso. Mostre cada estado em 1440 px e 390 px. Estado vazio e discreto: texto de corpo e um botao, sem titulo gigante.
+Ja identificado para refazer: estados vazios da ficha do paciente (Prontuario e Rascunhos), hoje com texto grande e preto, pesado perto do resto.
+
 ## Como cada feature entra aqui
 Para cada feature: status do back, rotas disponíveis (método, caminho, corpo, respostas, erros), telas/botões novos, estados, regras de acesso (quem vê) e o que NÃO mostrar.
 

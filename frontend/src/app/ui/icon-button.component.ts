@@ -1,12 +1,13 @@
 import { Component, input } from '@angular/core';
-import { LucideAngularModule, LucideIconData } from 'lucide-angular';
+import { LucideIconData } from 'lucide-angular';
+import { IconComponent } from './icon.component';
 
-// IconButton do design system: botao circular so com icone. Quem usa da o nome acessivel
-// (aria-label) no proprio <button>.
+// IconButton: botao circular so com icone, 44px (alvo de toque minimo). Quem usa da o nome acessivel
+// (aria-label) no proprio <button>. Tons: dark (preto), soft (cinza claro) e accent (azul, texto preto).
 @Component({
   selector: 'button[app-icon-button]',
-  imports: [LucideAngularModule],
-  template: `<lucide-icon [img]="icon()" [size]="20" [strokeWidth]="1.5" />`,
+  imports: [IconComponent],
+  template: `<app-icon [name]="icon()" [size]="20" />`,
   host: {
     '[attr.data-tone]': 'tone()',
     '[style.width.px]': 'size()',
@@ -19,34 +20,28 @@ import { LucideAngularModule, LucideIconData } from 'lucide-angular';
       place-items: center;
       padding: 0;
       font: inherit;
-      color: var(--text-inverse);
-      background: var(--btn-primary-bg);
+      color: var(--text-on-inverse);
+      background: var(--bg-inverse);
       border: 0;
       border-radius: 50%;
       cursor: pointer;
-      transition: background-color 150ms ease;
+      transition: opacity var(--duration-fast) ease;
     }
     :host(:hover) {
-      background: var(--ink-700);
+      opacity: 0.85;
     }
     :host([data-tone='soft']) {
-      color: var(--ink-900);
-      background: var(--surface-control);
-    }
-    :host([data-tone='soft']:hover) {
-      background: var(--cream-300);
+      color: var(--text-1);
+      background: var(--surface-sunken);
     }
     :host([data-tone='accent']) {
-      color: var(--ink-900);
+      color: var(--text-on-accent);
       background: var(--accent);
-    }
-    :host([data-tone='accent']:hover) {
-      background: var(--accent-hover);
     }
   `,
 })
 export class IconButtonComponent {
   readonly icon = input.required<LucideIconData>();
   readonly tone = input<'dark' | 'soft' | 'accent'>('dark');
-  readonly size = input(38);
+  readonly size = input(44);
 }

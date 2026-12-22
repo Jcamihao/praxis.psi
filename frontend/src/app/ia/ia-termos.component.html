@@ -1,5 +1,9 @@
-<div class="campo">
-  <label for="ia-termo">Termo extra para esconder da IA (opcional)</label>
+<app-field
+  label="Termo extra para esconder da IA (opcional)"
+  controlId="ia-termo"
+  [hint]="dica"
+  [error]="erro()"
+>
   <div class="ia-termos-linha">
     <input
       #campo
@@ -16,23 +20,15 @@
     <button
       app-button
       type="button"
-      variant="soft"
+      variant="secondary"
+      [size]="52"
       [disabled]="desabilitado()"
       (click)="adicionar(campo)"
     >
       {{ rotuloAdicionar() }}
     </button>
   </div>
-  <p id="ia-termo-dica" class="campo-dica">
-    Nome de familiar, escola, empresa ou outro detalhe que identifica alguém. Até
-    {{ limite }} termos de {{ tamanho }} caracteres.
-  </p>
-  <p id="ia-termo-erro" class="campo-erro" aria-live="polite">
-    @if (erro(); as m) {
-      <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-    }
-  </p>
-</div>
+</app-field>
 
 @if (termos().length) {
   <ul class="ia-termos-lista" aria-label="Termos extras" data-teste="termos">
@@ -45,7 +41,6 @@
             type="button"
             tone="soft"
             [icon]="icones.X"
-            [size]="32"
             [attr.aria-label]="'Remover o termo ' + t"
             (click)="removeu.emit(i)"
           ></button>

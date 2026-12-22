@@ -12,11 +12,16 @@ import {
   senhaNova,
   erroDeSenhaFraca,
 } from '../core/formulario';
-import { ChevronDown, CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
+import { ChevronDown } from 'lucide-angular';
 import { AvatarComponent } from '../ui/avatar.component';
 import { ButtonComponent } from '../ui/button.component';
-import { SenhaDicaComponent } from '../ui/senha-dica.component';
+import { CardComponent } from '../ui/card.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { PillComponent } from '../ui/pill.component';
+import { SenhaDicaComponent } from '../ui/senha-dica.component';
 
 // Item de GET /psicologos (contrato.md, item 8).
 export interface MembroEquipe {
@@ -47,9 +52,13 @@ const DATA = new Intl.DateTimeFormat('pt-BR', {
   selector: 'app-equipe-page',
   imports: [
     ReactiveFormsModule,
-    LucideAngularModule,
     AvatarComponent,
     ButtonComponent,
+    CardComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    IconComponent,
+    NoticeComponent,
     PillComponent,
     SenhaDicaComponent,
   ],
@@ -57,7 +66,7 @@ const DATA = new Intl.DateTimeFormat('pt-BR', {
   styleUrl: './equipe.page.scss',
 })
 export class EquipePage {
-  readonly icones = { ChevronDown, CircleAlert, CircleCheck };
+  readonly icones = { ChevronDown };
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);

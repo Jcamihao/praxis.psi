@@ -10,23 +10,24 @@
 // botoes e metadados = Text Medium 14px (--fs-legenda).
 body {
   margin: 0;
-  font-family: var(--font-sans);
-  font-size: var(--fs-corpo);
+  font-family: var(--font-text);
+  font-size: var(--psi-body-size);
+  font-variant-numeric: tabular-nums;
   font-weight: var(--fw-regular);
   line-height: var(--lh-body);
-  color: var(--text-primary);
+  color: var(--text-1);
   background: var(--bg-page);
-  caret-color: var(--ink-900);
+  caret-color: var(--praxis-black);
   -webkit-font-smoothing: antialiased;
 }
 
 ::selection {
-  background: var(--pink-200);
-  color: var(--ink-900);
+  background: var(--pastel-pink);
+  color: var(--praxis-black);
 }
 
 h1 {
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
   font-family: var(--font-display);
   font-size: var(--fs-titulo);
   font-weight: 900;
@@ -47,7 +48,7 @@ h2 {
 }
 
 a {
-  color: var(--text-primary);
+  color: var(--text-1);
   font-weight: var(--fw-medium);
   text-underline-offset: 0.2em;
   text-decoration-thickness: 1px;
@@ -56,11 +57,14 @@ a:hover {
   text-decoration-thickness: 2px;
 }
 
-// Foco sempre visivel: anel de 2px na tinta (16.5:1 sobre o creme). Na superficie escura o
-// anel vira rosa (10.8:1), ver o shell.
+// Foco sempre visivel: anel de 3px, preto sobre claro e branco sobre escuro (marque a superficie
+// escura com .ds-inverse).
 :focus-visible {
-  outline: 2px solid var(--ink-900);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
+}
+.ds-inverse :focus-visible {
+  outline-color: var(--focus-ring-inverse);
 }
 
 // Logo: "praxis.psi" em DM Sans 500, sem cor de destaque (o documento nao tem logo desenhado).
@@ -75,45 +79,60 @@ a:hover {
 }
 
 // Telas de acesso (login e cadastro).
-.acesso-coluna > .marca {
-  margin-bottom: var(--space-9);
-}
 .acesso-lead {
-  margin: 0 0 var(--space-8);
-  color: var(--text-secondary);
+  margin: 0 0 var(--space-6);
+  color: var(--text-2);
 }
 .acesso-alternativa {
-  margin: var(--space-8) 0 0;
-  color: var(--text-secondary);
+  margin: var(--space-6) 0 0;
+  color: var(--text-2);
 }
 
-// Formularios: campos pill de 40px com borda 1.5px #2B2B2B.
+// Formularios (brandbook v4, "Campos"): rotulo em negrito acima, campo de 52px (54px no celular),
+// raio 12, contorno interno de 1,5px. Erro sem vermelho: contorno de 2px preto, icone e mensagem em negrito.
 .formulario {
   display: grid;
   gap: var(--space-1);
 }
 .campo {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
 }
 .campo label {
-  font-size: var(--fs-day);
-  font-weight: var(--fw-medium);
+  font-size: var(--type-ui-sm);
+  font-weight: 700;
+}
+.campo input,
+.campo select,
+.campo textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-1);
+  background: var(--surface-card);
+  border: 0;
+  border-radius: var(--radius-input);
+  box-shadow: inset 0 0 0 1.5px var(--border-input);
 }
 .campo input,
 .campo select {
-  width: 100%;
-  min-height: var(--size-control);
-  padding: 0 var(--space-6);
-  font: inherit;
-  color: var(--text-primary);
-  background: var(--white);
-  border: 1.5px solid var(--ink-700);
-  border-radius: var(--radius-pill);
+  min-height: var(--control-lg);
+  padding: 0 var(--space-4);
+}
+.campo input::placeholder,
+.campo textarea::placeholder {
+  color: var(--text-placeholder);
+}
+.campo input[readonly],
+.campo textarea[readonly] {
+  background: var(--surface-sunken);
+  box-shadow: none;
 }
 .campo select {
   appearance: none;
-  padding-right: var(--space-9);
+  padding-right: var(--space-10);
   cursor: pointer;
 }
 // Seta do select: icone Lucide sobreposto (o select nativo perde a seta com appearance none).
@@ -121,76 +140,76 @@ a:hover {
   position: relative;
   display: grid;
 }
-.campo-select lucide-icon {
+.campo-select lucide-icon,
+.campo-select app-icon {
   position: absolute;
   top: 50%;
-  right: var(--space-5);
+  right: var(--space-4);
   translate: 0 -50%;
   pointer-events: none;
 }
-// Texto longo (documento clinico): textarea no mesmo molde dos campos, com contador abaixo.
+// Texto longo (documento clinico): mesmo molde dos campos, com contador abaixo.
 .campo textarea {
-  width: 100%;
   min-height: 12rem;
-  padding: var(--space-5) var(--space-6);
-  font: inherit;
+  padding: var(--space-3) var(--space-4);
   line-height: var(--lh-body);
-  color: var(--text-primary);
-  background: var(--white);
-  border: 1.5px solid var(--ink-700);
-  border-radius: var(--radius-card);
   resize: vertical;
 }
 .campo-contador {
   margin: 0;
-  padding-left: var(--space-6);
-  color: var(--text-secondary);
-  font-size: var(--fs-day);
+  color: var(--text-2);
+  font-size: var(--type-ui-sm);
   font-variant-numeric: tabular-nums;
   &.acima {
-    color: var(--text-primary);
-    font-weight: var(--fw-medium);
+    color: var(--text-1);
+    font-weight: 700;
   }
 }
 
-// Erro sem cor (o sistema nao tem vermelho): borda dobrada para 3px, mensagem com icone.
 .campo [aria-invalid='true'] {
-  box-shadow: inset 0 0 0 1.5px var(--ink-900);
+  box-shadow: inset 0 0 0 2px var(--border-strong);
 }
 .campo-dica {
   margin: 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-day);
+  color: var(--text-2);
+  font-size: var(--type-ui-sm);
 }
 // Espaco reservado: a mensagem aparece sem empurrar o formulario.
 .campo-erro {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-1);
   min-height: 1.25rem;
   margin: 0 0 var(--space-1);
-  padding-left: var(--space-6);
-  font-size: var(--fs-day);
-  font-weight: var(--fw-medium);
+  font-size: var(--type-ui-sm);
+  font-weight: 700;
   line-height: 1.25rem;
 }
 .formulario [app-button] {
-  margin-top: var(--space-3);
+  margin-top: var(--space-2);
+}
+// Formulario de campos app-field: o erro so ocupa espaco quando aparece, entao o respiro vem do gap.
+.formulario-campos {
+  gap: var(--space-4);
+}
+.formulario-campos [app-button] {
+  margin-top: var(--space-2);
 }
 .campo-erro lucide-icon {
   flex: none;
   margin-top: 2px;
 }
 
-// Avisos: cartao plano (sem borda nem sombra), icone + texto em tinta.
+// Avisos de formulario: erro em rosa, sucesso em azul pastel, icone + texto em tinta (ver app-notice).
 .aviso-erro,
 .aviso-ok {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-3);
-  margin: 0 0 var(--space-6);
-  padding: var(--space-4) var(--space-5);
-  border-radius: var(--radius-card);
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--type-ui);
+  border-radius: var(--radius-input);
   line-height: var(--lh-body);
 }
 .aviso-erro lucide-icon,
@@ -199,10 +218,10 @@ a:hover {
   margin-top: 1px;
 }
 .aviso-erro {
-  background: var(--pink-200);
+  background: var(--notice-error);
 }
 .aviso-ok {
-  background: var(--blue-200);
+  background: var(--notice-ok);
 }
 
 // Texto so para leitor de tela (a pill "IA" sozinha nao diz o que e).
@@ -216,11 +235,10 @@ a:hover {
 }
 
 // iOS amplia a pagina ao focar campo com menos de 16px.
-@media (pointer: coarse) {
+@media (max-width: 599.98px) {
   .campo input,
-  .campo select,
-  .campo textarea {
-    font-size: 16px;
+  .campo select {
+    min-height: 54px;
   }
 }
 
@@ -232,8 +250,12 @@ a:hover {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
 

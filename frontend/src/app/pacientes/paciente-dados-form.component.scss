@@ -1,0 +1,70 @@
+// Uma coluna por padrao; duas (nome | nascimento, telefone | e-mail) so com mais de 640px de tela E
+// 28rem de largura no proprio formulario (cartao da ficha ou dialogo). Campos ocupam a coluna toda.
+:host {
+  display: block;
+  width: 100%;
+  container-type: inline-size;
+}
+.dados {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.aviso-regiao {
+  grid-column: 1 / -1;
+  &:empty {
+    display: none;
+  }
+  app-notice {
+    width: 100%;
+  }
+}
+// "Limpar" fica dentro do campo, a direita do campo, depois do icone de calendario nativo.
+.campo-data {
+  position: relative;
+  input {
+    width: 100%;
+  }
+  input:has(+ .limpar-data) {
+    padding-right: 5.5rem;
+  }
+}
+.limpar-data {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  transform: translateY(-50%);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--type-label);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  &:hover {
+    color: var(--text-1);
+  }
+}
+.rodape {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+  button {
+    width: 100%;
+  }
+}
+@media (min-width: 40.0625rem) {
+  @container (min-width: 28rem) {
+    .dados {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rodape button {
+      width: auto;
+    }
+  }
+}

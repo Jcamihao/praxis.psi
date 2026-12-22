@@ -1,65 +1,65 @@
 <div class="ia">
   <a class="ia-voltar" [routerLink]="['/pacientes', pacienteId, 'documentos', docId]">
-    <lucide-icon [img]="icones.ArrowLeft" [size]="16" [strokeWidth]="1.5" />Voltar à nota
+    <app-icon [name]="icones.ArrowLeft" />Voltar à nota
   </a>
   <h1>Gerar com IA</h1>
 
+  <app-notice tone="info" class="ia-lead">
+    A IA escreve um rascunho a partir da nota bruta. Antes de enviar, você vê o texto anonimizado, e
+    só depois de aprovar o rascunho ele entra no prontuário.
+  </app-notice>
+
   <div class="aviso-regiao" aria-live="polite">
     @if (mensagem()) {
-      <p class="aviso-ok" data-teste="mensagem">
-        <lucide-icon [img]="icones.CircleCheck" [size]="18" [strokeWidth]="1.5" />{{ mensagem() }}
-      </p>
+      <app-notice tone="success" data-teste="mensagem">{{ mensagem() }}</app-notice>
     }
     @if (erro()) {
-      <p class="aviso-erro" data-teste="erro">
-        <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{ erro() }}
-      </p>
+      <app-notice tone="error" data-teste="erro">{{ erro() }}</app-notice>
     }
   </div>
 
   @if (passo() === 'config') {
-    <section class="ia-cartao" aria-labelledby="ia-config-titulo" data-teste="passo-config">
-      <h2 id="ia-config-titulo" tabindex="-1">1. O que gerar</h2>
-      <p class="ia-lead">
-        A IA escreve um rascunho a partir da nota bruta. Antes de enviar, você vê o texto
-        anonimizado, e só depois de aprovar o rascunho ele entra no prontuário.
-      </p>
+    <app-card class="ia-passo">
+      <section class="ia-cartao" aria-labelledby="ia-config-titulo" data-teste="passo-config">
+        <h2 id="ia-config-titulo" tabindex="-1">1. O que gerar</h2>
 
-      <fieldset class="ia-tipos">
-        <legend>Tipo de documento</legend>
-        @for (t of tipos; track t.valor) {
-          <label class="ia-tipo">
-            <input
-              type="radio"
-              name="ia-tipo"
-              [value]="t.valor"
-              [checked]="tipo() === t.valor"
-              (change)="escolherTipo(t.valor)"
-            />
-            {{ t.rotulo }}
-          </label>
-        }
-      </fieldset>
+        <fieldset class="ia-tipos">
+          <legend>Tipo de documento</legend>
+          @for (t of tipos; track t.valor) {
+            <label class="ia-tipo">
+              <input
+                type="radio"
+                name="ia-tipo"
+                [value]="t.valor"
+                [checked]="tipo() === t.valor"
+                (change)="escolherTipo(t.valor)"
+              />
+              {{ t.rotulo }}
+            </label>
+          }
+        </fieldset>
 
-      <app-ia-termos
-        [termos]="termos()"
-        rotuloAdicionar="Adicionar à lista"
-        (adicionou)="adicionarTermo($event)"
-        (removeu)="removerTermo($event)"
-      />
+        <app-ia-termos
+          [termos]="termos()"
+          rotuloAdicionar="Adicionar à lista"
+          (adicionou)="adicionarTermo($event)"
+          (removeu)="removerTermo($event)"
+        />
 
-      <div class="ia-acoes">
-        <button
-          app-button
-          type="button"
-          [variant]="gerando() ? 'progress' : 'primary'"
-          [disabled]="gerando()"
-          (click)="verPrevia()"
-        >
-          {{ gerando() ? 'Gerando a prévia…' : 'Ver prévia' }}
-        </button>
-      </div>
-    </section>
+        <div class="ia-acoes">
+          <button
+            app-button
+            type="button"
+            [size]="52"
+            [variant]="gerando() ? 'progress' : 'primary'"
+            [disabled]="gerando()"
+            (click)="verPrevia()"
+          >
+            {{ gerando() ? 'Gerando a prévia…' : 'Ver prévia' }}
+          </button>
+        </div>
+      </section>
+    </app-card>
   } @else if (passo() === 'acompanhar') {
     <app-ia-acompanhar
       [pacienteId]="pacienteId"
@@ -67,103 +67,102 @@
       (trocar)="acompanharOutra($event)"
     />
   } @else {
-    <section class="ia-cartao" aria-labelledby="ia-previa-titulo" data-teste="passo-previa">
-      <h2 id="ia-previa-titulo" tabindex="-1">2. Prévia do que vai para a IA</h2>
-      <p class="ia-aviso" data-teste="aviso-previa">
-        <lucide-icon [img]="icones.TriangleAlert" [size]="18" [strokeWidth]="1.5" />{{
-          avisoPrevia
-        }}
-      </p>
-      <p class="ia-resumo">
-        Tipo: <strong>{{ rotuloTipo[tipo()] }}</strong>
-      </p>
+    <app-card class="ia-passo">
+      <section class="ia-cartao" aria-labelledby="ia-previa-titulo" data-teste="passo-previa">
+        <h2 id="ia-previa-titulo" tabindex="-1">2. Prévia do que vai para a IA</h2>
+        <app-notice tone="serious" data-teste="aviso-previa">{{ avisoPrevia }}</app-notice>
+        <p class="ia-resumo">
+          Tipo: <strong>{{ rotuloTipo[tipo()] }}</strong>
+        </p>
 
-      <p class="ia-previa" data-teste="previa">
-        @for (p of partes(); track $index) {
-          <span [class.ia-codigo]="p.codigo">{{ p.texto }}</span>
-        }
-      </p>
-      <p class="ia-legenda">
-        Os trechos em destaque, entre colchetes, são dados que o sistema escondeu da IA.
-      </p>
+        <p class="ia-previa" data-teste="previa">
+          @for (p of partes(); track $index) {
+            <span [class.ia-codigo]="p.codigo">{{ p.texto }}</span>
+          }
+        </p>
+        <p class="ia-legenda">
+          Os trechos em destaque, entre colchetes, são dados que o sistema escondeu da IA.
+        </p>
 
-      <app-ia-termos
-        [termos]="termos()"
-        [podeRemover]="false"
-        [desabilitado]="gerando()"
-        (adicionou)="adicionarTermoNaPrevia($event)"
-      />
+        <app-ia-termos
+          [termos]="termos()"
+          [podeRemover]="false"
+          [desabilitado]="gerando()"
+          (adicionou)="adicionarTermoNaPrevia($event)"
+        />
 
-      @if (precisaOutra()) {
-        <div class="ia-acoes">
-          <button
-            app-button
-            type="button"
-            [variant]="gerando() ? 'progress' : 'primary'"
-            [disabled]="gerando()"
-            (click)="gerarOutraPrevia()"
-          >
-            {{ gerando() ? 'Gerando a prévia…' : 'Gerar outra prévia' }}
-          </button>
-        </div>
-      } @else if (confirmando()) {
-        <div
-          class="ia-confirmacao"
-          role="group"
-          aria-labelledby="ia-confirmacao-titulo"
-          aria-describedby="ia-confirmacao-texto"
-          data-teste="confirmacao"
-          (keydown.escape)="cancelarEnvio()"
-        >
-          <h3 id="ia-confirmacao-titulo">Enviar este texto para a IA?</h3>
-          <p id="ia-confirmacao-texto">
-            O texto sai do sistema exatamente como está na prévia. Cada envio fica registrado na
-            trilha de auditoria da clínica.
-          </p>
+        @if (precisaOutra()) {
           <div class="ia-acoes">
             <button
-              id="ia-cancelar-envio"
               app-button
               type="button"
-              variant="soft"
-              [disabled]="enviando()"
-              (click)="cancelarEnvio()"
+              [size]="52"
+              [variant]="gerando() ? 'progress' : 'primary'"
+              [disabled]="gerando()"
+              (click)="gerarOutraPrevia()"
             >
-              Cancelar
+              {{ gerando() ? 'Gerando a prévia…' : 'Gerar outra prévia' }}
             </button>
+          </div>
+        } @else if (confirmando()) {
+          <div
+            class="ia-confirmacao"
+            role="group"
+            aria-labelledby="ia-confirmacao-titulo"
+            aria-describedby="ia-confirmacao-texto"
+            data-teste="confirmacao"
+            (keydown.escape)="cancelarEnvio()"
+          >
+            <h3 id="ia-confirmacao-titulo">Enviar este texto para a IA?</h3>
+            <p id="ia-confirmacao-texto">
+              O texto sai do sistema exatamente como está na prévia. Cada envio fica registrado na
+              trilha de auditoria da clínica.
+            </p>
+            <div class="ia-acoes">
+              <button
+                id="ia-cancelar-envio"
+                app-button
+                type="button"
+                variant="secondary"
+                [disabled]="enviando()"
+                (click)="cancelarEnvio()"
+              >
+                Cancelar
+              </button>
+              <button
+                app-button
+                type="button"
+                [variant]="enviando() ? 'progress' : 'primary'"
+                [disabled]="enviando()"
+                (click)="enviar()"
+              >
+                {{ enviando() ? 'Enviando…' : 'Confirmar envio' }}
+              </button>
+            </div>
+          </div>
+        } @else {
+          <div class="ia-acoes">
             <button
               app-button
               type="button"
-              [variant]="enviando() ? 'progress' : 'primary'"
-              [disabled]="enviando()"
-              (click)="enviar()"
+              variant="secondary"
+              [disabled]="gerando()"
+              (click)="voltarParaConfig()"
             >
-              {{ enviando() ? 'Enviando…' : 'Confirmar envio' }}
+              Mudar tipo ou termos
+            </button>
+            <button
+              id="ia-enviar"
+              app-button
+              type="button"
+              [disabled]="gerando()"
+              (click)="pedirEnvio()"
+            >
+              Enviar para a IA
             </button>
           </div>
-        </div>
-      } @else {
-        <div class="ia-acoes">
-          <button
-            app-button
-            type="button"
-            variant="soft"
-            [disabled]="gerando()"
-            (click)="voltarParaConfig()"
-          >
-            Mudar tipo ou termos
-          </button>
-          <button
-            id="ia-enviar"
-            app-button
-            type="button"
-            [disabled]="gerando()"
-            (click)="pedirEnvio()"
-          >
-            Enviar para a IA
-          </button>
-        </div>
-      }
-    </section>
+        }
+      </section>
+    </app-card>
   }
 </div>

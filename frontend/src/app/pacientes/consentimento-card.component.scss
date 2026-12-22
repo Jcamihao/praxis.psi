@@ -1,21 +1,18 @@
 :host {
   display: block;
   width: 100%;
-  max-width: none;
 }
 .consentimento {
   display: grid;
   justify-items: start;
-  gap: var(--space-5);
-  padding: var(--space-8);
-  background: var(--surface-day);
-  border-radius: var(--radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--space-6);
-  }
-  h2,
-  h3 {
+  gap: var(--space-4);
+  h2 {
     margin: 0;
+    font-size: var(--psi-card-title-size);
+  }
+  h3 {
+    margin: var(--space-2) 0 0;
+    font-size: var(--psi-card-title-size);
   }
   p {
     margin: 0;
@@ -24,48 +21,37 @@
 .consentimento > * {
   max-width: 100%;
 }
-.consentimento > h3 {
-  margin-top: var(--space-3);
-}
 .consentimento-estado {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
-  &:focus-visible {
-    outline: 2px solid var(--ink-900);
-    outline-offset: 4px;
-  }
 }
 .consentimento-desde,
 .consentimento-aviso,
 .consentimento-carregando,
 .consentimento-origem,
 .consentimento-termo {
-  color: var(--text-secondary);
+  color: var(--text-2);
+}
+.aviso-regiao {
+  display: grid;
+  gap: var(--space-2);
+  width: 100%;
 }
 .aviso-regiao:empty {
   display: none;
 }
-.aviso-regiao .aviso-ok,
-.aviso-regiao .aviso-erro {
-  margin: 0;
-}
-.consentimento-falha {
-  flex-wrap: wrap;
-  align-items: center;
-  margin: 0;
-}
 .consentimento-confirma {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   width: 100%;
-  padding: var(--space-6);
-  background: var(--cream-200);
-  border-radius: var(--radius-card);
+  padding: var(--space-4);
+  background: var(--surface-sunken);
+  border-radius: var(--radius-notice);
 }
 .consentimento-confirma-titulo {
-  font-weight: var(--fw-medium);
+  font-weight: 700;
 }
 .consentimento-acoes {
   display: flex;
@@ -74,7 +60,7 @@
 }
 .consentimento-historico {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   width: 100%;
   margin: 0;
   padding: 0;
@@ -83,9 +69,9 @@
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: var(--space-2) var(--space-5);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--cream-200);
+    gap: var(--space-1) var(--space-4);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border-row);
   }
   time {
     font-variant-numeric: tabular-nums;
@@ -93,7 +79,7 @@
 }
 .consentimento-evento {
   min-width: 5rem;
-  font-weight: var(--fw-medium);
+  font-weight: 700;
 }
 
 // Escala do manual de marca: estado, datas, origem, versao e historico em legenda 14px; o texto
@@ -102,5 +88,5 @@
 .consentimento-origem,
 .consentimento-termo,
 .consentimento-historico {
-  font-size: var(--fs-legenda);
+  font-size: var(--psi-caption-size);
 }

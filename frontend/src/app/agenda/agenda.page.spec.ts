@@ -5,11 +5,18 @@ import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { AgendaPage } from './agenda.page';
 
+// Semana atual: as datas sao relativas a hoje para o teste nao quebrar quando a semana vira.
+const segunda = (() => {
+  const d = new Date();
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  d.setHours(0, 0, 0, 0);
+  return d;
+})();
 const COMPROMISSO = {
   id: 'a1',
   pacienteId: 'p1',
-  inicio: '2026-11-13T13:00:00.000Z',
-  fim: '2026-11-13T14:00:00.000Z',
+  inicio: new Date(segunda.getTime() + 10 * 60 * 60 * 1000).toISOString(),
+  fim: new Date(segunda.getTime() + 11 * 60 * 60 * 1000).toISOString(),
   modalidade: 'REMOTA',
   estado: 'AGENDADO',
   sincronizacao: 'SINCRONIZADO',
@@ -108,8 +115,9 @@ describe('AgendaPage', () => {
     await carregar([
       {
         ...COMPROMISSO,
-        inicio: '2026-11-08T23:30:00-03:00',
-        fim: '2026-11-09T00:30:00-03:00',
+        // Domingo 23:30 (dia antes desta segunda) ate segunda 00:30: atravessa a meia-noite.
+        inicio: new Date(segunda.getTime() - 30 * 60 * 1000).toISOString(),
+        fim: new Date(segunda.getTime() + 30 * 60 * 1000).toISOString(),
       },
     ]);
     expect(el().querySelectorAll('.dia')[0].textContent).toContain('Ana Teste');
@@ -121,7 +129,7 @@ describe('AgendaPage', () => {
     fixture.detectChanges();
     (el().querySelector('#ag-salvar') as HTMLButtonElement).click();
     fixture.detectChanges();
-    expect(el().querySelector('#ag-erro-pacienteId')?.textContent).toContain('Escolha um paciente');
+    expect(el().querySelector('#ag-paciente-erro')?.textContent).toContain('Escolha um paciente');
     expect(document.activeElement?.id).toBe('ag-paciente');
   });
 

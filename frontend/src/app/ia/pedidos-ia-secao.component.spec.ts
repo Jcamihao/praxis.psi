@@ -53,7 +53,7 @@ describe('PedidosIaSecaoComponent', () => {
     Array.from(el().querySelectorAll('li')).map((li) => ({
       link: li.querySelector('a')?.textContent?.trim(),
       href: li.querySelector('a')?.getAttribute('href'),
-      pill: li.querySelector('app-pill')?.textContent?.trim(),
+      pill: li.querySelector('app-status-dot')?.textContent?.trim(),
     }));
 
   it('uma chamada so ao abrir (GET da lista do paciente)', async () => {
@@ -69,7 +69,7 @@ describe('PedidosIaSecaoComponent', () => {
     expect(el().querySelector('section')).toBeNull();
   });
 
-  it('PENDENTE e FALHOU levam ao acompanhamento; PRONTO abre o documento; pill sempre com texto', async () => {
+  it('PENDENTE e FALHOU levam ao acompanhamento; PRONTO abre o documento; etiqueta de status sempre com texto', async () => {
     await montar();
     await flush(ctrl.expectOne(URL), [
       g('g1', { estado: 'PENDENTE' }),

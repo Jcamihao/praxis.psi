@@ -12,6 +12,17 @@ describe('WordmarkComponent', () => {
     expect(getComputedStyle(ponto).color).toBe('rgb(56, 182, 255)');
   });
 
+  it('lockup do manual: Display Black, minusculo, espacamento justo, sem ponto final', () => {
+    const f = TestBed.createComponent(WordmarkComponent);
+    f.detectChanges();
+    const el = f.nativeElement as HTMLElement;
+    const s = getComputedStyle(el);
+    expect(s.fontWeight).toBe('900');
+    expect(s.textTransform).toBe('lowercase');
+    expect(parseFloat(s.letterSpacing)).toBeLessThan(0);
+    expect(el.textContent?.endsWith('.')).toBeFalse();
+  });
+
   it('so o ponto e azul: o resto herda a cor de quem usa', () => {
     const f = TestBed.createComponent(WordmarkComponent);
     f.detectChanges();

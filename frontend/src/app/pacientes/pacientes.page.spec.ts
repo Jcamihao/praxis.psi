@@ -1,7 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { PacientesPage } from './pacientes.page';
 import { Paciente } from './pacientes.service';
@@ -83,7 +83,9 @@ describe('PacientesPage', () => {
     expect(bruno.textContent?.match(/Não informado/g)?.length).toBe(3);
     expect(el().querySelector('table caption')?.textContent).toContain('4 cadastrados');
     expect(el().textContent).not.toContain('Carregando');
-    expect(el().querySelector('a[href="/pacientes/novo"]')).not.toBeNull();
+    expect(
+      [...el().querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Novo paciente'),
+    ).toBeTrue();
   });
 
   it('coluna Consentimento: pill com texto para cada estado e NENHUM quando o campo falta', async () => {
@@ -95,9 +97,9 @@ describe('PacientesPage', () => {
     });
     expect(pills).toEqual([
       ['Concedido', 'blue', false],
-      ['Não registrado', 'yellow', true],
+      ['Sem registro', 'yellow', true],
       ['Revogado', 'pink', false],
-      ['Não registrado', 'yellow', true],
+      ['Sem registro', 'yellow', true],
     ]);
   });
 
@@ -105,11 +107,10 @@ describe('PacientesPage', () => {
     await listar([]);
     const vazio = el().querySelector('[data-teste="vazio"]')!;
     expect(vazio.textContent).toContain('Nenhum paciente ainda');
-    const botao = vazio.querySelector('a') as HTMLAnchorElement;
+    const botao = vazio.querySelector('button') as HTMLButtonElement;
     expect(botao.textContent?.trim()).toBe('Novo paciente');
-    expect(botao.getAttribute('href')).toBe('/pacientes/novo');
     expect(el().querySelector('table')).toBeNull();
-    expect(el().querySelectorAll('a[href="/pacientes/novo"]').length).toBe(1);
+    expect(el().querySelectorAll('button[data-variant]').length).toBe(1);
   });
 
   it('erro de rede mostra "Tentar de novo", que refaz a chamada', async () => {
@@ -300,14 +301,12 @@ describe('PacientesPage (busca e filtros)', () => {
       consentimento: 'NENHUM',
     }));
 
-  it('campo "Buscar paciente" com label visível, dentro de form role="search", sem recursos do navegador', async () => {
+  it('campo "Buscar paciente" com nome acessível, dentro de form role="search", sem recursos do navegador', async () => {
     await carregar(LISTA);
     const form = el().querySelector('form[role="search"]') as HTMLFormElement;
     expect(form).not.toBeNull();
     expect(form.contains(campo())).toBeTrue();
-    const label = form.querySelector('label') as HTMLLabelElement;
-    expect(label.textContent?.trim()).toBe('Buscar paciente');
-    expect(label.htmlFor).toBe(campo().id);
+    expect(campo().getAttribute('aria-label')).toBe('Buscar paciente');
     expect(campo().getAttribute('autocomplete')).toBe('off');
     expect(campo().getAttribute('spellcheck')).toBe('false');
     expect(campo().getAttribute('autocapitalize')).toBe('off');
@@ -342,7 +341,7 @@ describe('PacientesPage (busca e filtros)', () => {
     const grupo = el().querySelector('[role="group"][aria-label="Filtrar por consentimento"]');
     expect(grupo).not.toBeNull();
     const rotulos = Array.from(grupo!.querySelectorAll('button')).map((b) => b.textContent?.trim());
-    expect(rotulos).toEqual(['Todos', 'Concedido', 'Não registrado', 'Revogado']);
+    expect(rotulos).toEqual(['Todos', 'Concedido', 'Sem registro', 'Revogado']);
     expect(botao('Todos')?.getAttribute('aria-pressed')).toBe('true');
     expect(botao('Revogado')?.getAttribute('aria-pressed')).toBe('false');
     await clicar('Revogado');
@@ -351,15 +350,15 @@ describe('PacientesPage (busca e filtros)', () => {
     expect(botao('Todos')?.getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('"Não registrado" pega NENHUM, inclusive quem não tem o campo', async () => {
+  it('"Sem registro" pega NENHUM, inclusive quem não tem o campo', async () => {
     await carregar(LISTA);
-    await clicar('Não registrado');
+    await clicar('Sem registro');
     expect(nomes()).toEqual(['Bruno Alves', 'Davi Reis']);
   });
 
   it('busca e filtro combinados (os dois valem)', async () => {
     await carregar(LISTA);
-    await clicar('Não registrado');
+    await clicar('Sem registro');
     await digitar('a');
     expect(nomes()).toEqual(['Bruno Alves', 'Davi Reis']);
     expect(contagem()?.textContent?.trim()).toBe('2 de 4 pacientes');
@@ -519,15 +518,16 @@ describe('PacientesPage (paginacao)', () => {
     expect(nav()?.querySelector('label')?.textContent?.trim()).toBe('Por página');
   });
 
-  it('botoes desabilitados usam a variante disabled do design system (cinza com tinta, AA)', async () => {
+  it('botoes desabilitados ficam a 45% de opacidade e os ativos seguem secundarios', async () => {
     await carregar(muitos(45));
-    expect(botao('Anterior')?.dataset['variant']).toBe('disabled');
-    expect(getComputedStyle(botao('Anterior')!).backgroundColor).toBe('rgb(169, 169, 174)');
-    expect(botao('Próxima')?.dataset['variant']).toBe('soft');
+    expect(botao('Anterior')?.disabled).toBeTrue();
+    expect(getComputedStyle(botao('Anterior')!).opacity).toBe('0.45');
+    expect(botao('Próxima')?.disabled).toBeFalse();
+    expect(botao('Próxima')?.dataset['variant']).toBe('secondary');
     await clicar('Próxima');
     await clicar('Próxima');
-    expect(botao('Anterior')?.dataset['variant']).toBe('soft');
-    expect(botao('Próxima')?.dataset['variant']).toBe('disabled');
+    expect(botao('Anterior')?.disabled).toBeFalse();
+    expect(botao('Próxima')?.disabled).toBeTrue();
   });
 
   it('valor invalido em "Por página" cai no padrao 20', async () => {
@@ -693,5 +693,188 @@ describe('PacientesPage (paginacao)', () => {
     for (const spy of logs) {
       expect(JSON.stringify(spy.calls.allArgs())).not.toContain('Página');
     }
+  });
+});
+
+describe('PacientesPage: cadastro em dialogo', () => {
+  let ctrl: HttpTestingController;
+  let fixture: ComponentFixture<unknown>;
+
+  const el = () => fixture.nativeElement as HTMLElement;
+  const dialogo = () => el().querySelector('app-dialog dialog') as HTMLDialogElement | null;
+  const campo = (nome: string) => el().querySelector(`#pc-${nome}`) as HTMLInputElement;
+  const digitar = (nome: string, valor: string) => {
+    campo(nome).value = valor;
+    campo(nome).dispatchEvent(new Event('input'));
+    campo(nome).dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+  };
+  const botaoTexto = (texto: string) =>
+    [...el().querySelectorAll('button')].find(
+      (b) => b.textContent?.trim() === texto,
+    ) as HTMLButtonElement;
+  const clicar = async (texto: string) => {
+    botaoTexto(texto).click();
+    await fixture.whenStable();
+  };
+  const listar = async (l: Paciente[]) => {
+    ctrl.expectOne('/api/pacientes').flush(l);
+    await fixture.whenStable();
+  };
+  const montar = async (url = '/pacientes') => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([{ path: 'pacientes', component: PacientesPage }]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
+    });
+    ctrl = TestBed.inject(HttpTestingController);
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl(url);
+    fixture = harness.fixture;
+    await fixture.whenStable();
+  };
+  afterEach(() => ctrl.verify());
+
+  it('sem ?novo=1 o dialogo nao existe; o botao abre sem navegar e foca o nome', async () => {
+    await montar();
+    await listar(LISTA);
+    expect(el().querySelector('app-dialog')).toBeNull();
+    const router = TestBed.inject(Router);
+    await clicar('Novo paciente');
+    expect(router.url).toBe('/pacientes');
+    expect(dialogo()?.open).toBeTrue();
+    expect(el().querySelector('app-dialog h2')?.textContent).toContain('Novo paciente');
+    expect(el().querySelectorAll('app-dialog input').length).toBe(4);
+  });
+
+  it('?novo=1 abre o dialogo e fechar limpa o parametro', async () => {
+    await montar('/pacientes?novo=1');
+    await listar(LISTA);
+    expect(dialogo()?.open).toBeTrue();
+    await clicar('Cancelar');
+    expect(el().querySelector('app-dialog')).toBeNull();
+    expect(TestBed.inject(Router).url).toBe('/pacientes');
+  });
+
+  it('cancelar fecha sem salvar e devolve o foco ao botao que abriu', async () => {
+    await montar();
+    await listar(LISTA);
+    document.body.appendChild(el());
+    const abrir = botaoTexto('Novo paciente');
+    abrir.focus();
+    abrir.click();
+    await fixture.whenStable();
+    digitar('nome', 'Maria');
+    await clicar('Cancelar');
+    ctrl.expectNone((r) => r.method === 'POST');
+    expect(el().querySelector('app-dialog')).toBeNull();
+    expect(document.activeElement).toBe(abrir);
+    el().remove();
+  });
+
+  it('Esc (cancel do dialog) fecha sem salvar', async () => {
+    await montar();
+    await listar(LISTA);
+    await clicar('Novo paciente');
+    dialogo()!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await fixture.whenStable();
+    expect(el().querySelector('app-dialog')).toBeNull();
+  });
+
+  it('nome vazio: nao envia, mostra o erro e foca o nome', async () => {
+    await montar();
+    await listar(LISTA);
+    document.body.appendChild(el());
+    await clicar('Novo paciente');
+    await clicar('Cadastrar paciente');
+    ctrl.expectNone((r) => r.method === 'POST');
+    expect(campo('nome').getAttribute('aria-invalid')).toBe('true');
+    expect(el().querySelector('#pc-nome-erro')?.textContent).toContain('Informe o nome');
+    expect(document.activeElement).toBe(campo('nome'));
+    el().remove();
+  });
+
+  it('salvar: POST so com nome, fecha, recarrega a lista e mostra "Paciente cadastrado."', async () => {
+    await montar();
+    await listar(LISTA);
+    await clicar('Novo paciente');
+    digitar('nome', '  Eva Lins ');
+    await clicar('Cadastrar paciente');
+    const r = ctrl.expectOne('/api/pacientes');
+    expect(r.request.method).toBe('POST');
+    expect(r.request.body).toEqual({ nome: 'Eva Lins' });
+    expect(botaoTexto('Salvando…').getAttribute('aria-busy')).toBe('true');
+    r.flush({ ...LISTA[0], id: 'e5', nome: 'Eva Lins' }, { status: 201, statusText: 'Created' });
+    await fixture.whenStable();
+    expect(el().querySelector('app-dialog')).toBeNull();
+    await listar([...LISTA, { ...LISTA[0], id: 'e5', nome: 'Eva Lins' }]);
+    expect(el().querySelector('[data-teste="aviso"]')?.textContent?.trim()).toBe(
+      'Paciente cadastrado.',
+    );
+    expect(el().textContent).toContain('Eva Lins');
+  });
+
+  it('envia os opcionais preenchidos', async () => {
+    await montar();
+    await listar(LISTA);
+    await clicar('Novo paciente');
+    digitar('nome', 'Eva');
+    digitar('nascimento', '1990-05-17');
+    digitar('telefone', '11 99999-0000');
+    digitar('email', 'eva@exemplo.com');
+    await clicar('Cadastrar paciente');
+    const r = ctrl.expectOne('/api/pacientes');
+    expect(r.request.body).toEqual({
+      nome: 'Eva',
+      nascimento: '1990-05-17',
+      telefone: '11 99999-0000',
+      email: 'eva@exemplo.com',
+    });
+    r.flush(LISTA[0]);
+    await fixture.whenStable();
+    ctrl.expectOne('/api/pacientes').flush(LISTA);
+  });
+
+  it('400, 503 e rede: mensagem no dialogo aberto, sem perder o digitado e sem recarregar', async () => {
+    await montar();
+    await listar(LISTA);
+    await clicar('Novo paciente');
+    digitar('nome', 'Eva');
+    const erro = () => el().querySelector('[data-teste="erro-geral"]')?.textContent?.trim();
+    await clicar('Cadastrar paciente');
+    ctrl
+      .expectOne('/api/pacientes')
+      .flush({ message: ['x'] }, { status: 400, statusText: 'Bad Request' });
+    await fixture.whenStable();
+    expect(erro()).toBe('Alguns campos estão inválidos. Revise e tente de novo.');
+    expect(botaoTexto('Cadastrar paciente').disabled).toBeFalse();
+    await clicar('Cadastrar paciente');
+    ctrl.expectOne('/api/pacientes').flush({}, { status: 503, statusText: 'x' });
+    await fixture.whenStable();
+    expect(erro()).toBe('Estamos com muita demanda agora. Tente de novo em instantes.');
+    await clicar('Cadastrar paciente');
+    ctrl.expectOne('/api/pacientes').error(new ProgressEvent('error'));
+    await fixture.whenStable();
+    expect(erro()).toContain('Confira sua conexão');
+    expect(campo('nome').value).toBe('Eva');
+    expect(dialogo()?.open).toBeTrue();
+  });
+
+  it('nao deixa fechar nem enviar de novo enquanto salva', async () => {
+    await montar();
+    await listar(LISTA);
+    await clicar('Novo paciente');
+    digitar('nome', 'Eva');
+    await clicar('Cadastrar paciente');
+    dialogo()!.dispatchEvent(new Event('cancel', { cancelable: true }));
+    await fixture.whenStable();
+    expect(el().querySelector('app-dialog')).not.toBeNull();
+    el().querySelector('app-dialog form')!.dispatchEvent(new Event('submit'));
+    await fixture.whenStable();
+    ctrl.expectOne('/api/pacientes').flush(LISTA[0]);
+    await fixture.whenStable();
+    ctrl.expectOne('/api/pacientes').flush(LISTA);
   });
 });

@@ -1,11 +1,10 @@
 import { Component, computed, input } from '@angular/core';
 
-// Cores pastel dos avatares do design system (tinta sobre elas: 9.0:1 ou mais).
-const CORES = ['--avatar-ty', '--avatar-ab', '--avatar-nr', '--avatar-ss', '--pink-200'];
+const CORES = ['--avatar-1', '--avatar-2', '--avatar-3', '--avatar-4', '--avatar-5'];
 
-// Avatar de iniciais do design system. Decorativo: o nome sempre aparece ao lado, por isso
-// aria-hidden e iniciais em ::before (fora do textContent da linha ou celula onde ele entra).
-// A cor sai do nome, entao a mesma pessoa tem sempre a mesma cor.
+// Avatar de iniciais (brandbook): cor pastel tirada do nome, entao a mesma pessoa tem sempre a mesma cor.
+// Decorativo: o nome sempre aparece ao lado, por isso aria-hidden e iniciais em ::before (fora do
+// textContent da linha ou celula onde ele entra). Tamanhos do manual: 34, 40 e 48.
 @Component({
   selector: 'app-avatar',
   template: '',
@@ -14,7 +13,7 @@ const CORES = ['--avatar-ty', '--avatar-ab', '--avatar-nr', '--avatar-ss', '--pi
     '[attr.data-iniciais]': 'iniciais()',
     '[style.width.px]': 'size()',
     '[style.height.px]': 'size()',
-    '[style.font-size.px]': 'size() * 0.4',
+    '[style.font-size.px]': 'size() * 0.375',
     '[style.background]': 'cor()',
   },
   styles: `
@@ -22,8 +21,8 @@ const CORES = ['--avatar-ty', '--avatar-ab', '--avatar-nr', '--avatar-ss', '--pi
       display: inline-grid;
       flex: none;
       place-items: center;
-      color: var(--ink-900);
-      font-weight: var(--fw-medium);
+      color: var(--text-1);
+      font-weight: 500;
       line-height: 1;
       border-radius: 50%;
       user-select: none;
@@ -35,7 +34,7 @@ const CORES = ['--avatar-ty', '--avatar-ab', '--avatar-nr', '--avatar-ss', '--pi
 })
 export class AvatarComponent {
   readonly name = input.required<string>();
-  readonly size = input(22);
+  readonly size = input(40);
 
   readonly iniciais = computed(() => {
     const partes = this.name().trim().split(/\s+/).filter(Boolean);

@@ -1,13 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { PillComponent } from './pill.component';
+import { PillComponent, PillTone } from './pill.component';
 
 @Component({
   imports: [PillComponent],
   template: `<app-pill [tone]="tom()" [dashed]="tracejado()">TCC</app-pill>`,
 })
 class Host {
-  tom = signal<'pink' | 'blue' | 'yellow'>('pink');
+  tom = signal<PillTone>('pink');
   tracejado = signal(false);
 }
 
@@ -22,6 +22,10 @@ describe('PillComponent', () => {
     f.componentInstance.tom.set('yellow');
     await f.whenStable();
     expect(getComputedStyle(p).backgroundColor).toBe('rgb(244, 213, 106)');
+    expect(getComputedStyle(p).borderRadius).toBe('6px');
+    f.componentInstance.tom.set('blue');
+    await f.whenStable();
+    expect(getComputedStyle(p).backgroundColor).toBe('rgb(195, 210, 240)');
   });
 
   it('dashed vira chip tracejado sem fundo', async () => {

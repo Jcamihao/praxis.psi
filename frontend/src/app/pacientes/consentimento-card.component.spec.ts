@@ -82,7 +82,7 @@ describe('ConsentimentoCardComponent', () => {
     expect(texto('[role="status"]')).toBe('Carregando o consentimento…');
     await carregar(NENHUM);
     expect(el().querySelector('[role="status"]')).toBeNull();
-    expect(texto('[data-teste="estado"]')).toBe('Não registrado');
+    expect(texto('[data-teste="estado"]')).toBe('Sem registro');
   });
 
   it('NENHUM: pill com texto, so "Registrar consentimento", sem historico', async () => {
@@ -342,7 +342,7 @@ describe('ConsentimentoCardComponent', () => {
       ctrl.expectOne(URL).error(new ProgressEvent('error'));
       await fixture.whenStable();
       expect(texto('[data-teste="erro"]')).toContain('Confira sua conexão');
-      expect(texto('[data-teste="estado"]')).toContain('Não registrado');
+      expect(texto('[data-teste="estado"]')).toContain('Sem registro');
     });
 
     it('401 ao registrar: sem mensagem de falha inventada alem da generica, sem quebrar', async () => {

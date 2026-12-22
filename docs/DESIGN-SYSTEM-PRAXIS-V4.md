@@ -10,7 +10,7 @@ Fonte: Manual de marca Praxis v4 (dezembro de 2026), seções 15 (praxis.psi), 1
 | Campo | 52 px (54 no celular), raio 12, borda 1,5 px #D6D6D2, rótulo em negrito acima | 40 px, pílula, borda 1,5 px #2A2A2D |
 | Navegação | Pílula no topo preto; barra inferior de até 4 abas no celular | Menu lateral preto de 196 px |
 
-Decisão do dono (2026-12-21): alinhar botão, raio do cartão e campo ao sistema geral. **Navegação: PENDENTE** (o manual diz que cada produto decide o próprio layout; a seção 15 descreve o menu lateral).
+Decisão do dono (2026-12-21): alinhar botão, raio do cartão e campo ao sistema geral. **Navegação:** menu lateral de 196 px (seção 15 do manual, estrutura escrita para o praxis.psi). O dono pediu o design system "exatamente como está no brandbook"; a pílula no topo é do sistema geral.
 
 ## Regras do praxis.psi que ficam (seção 15)
 - Área de trabalho até 96 rem; leitura de documento e telas de IA até 72 rem; ficha do paciente em duas colunas a partir de 60 rem.

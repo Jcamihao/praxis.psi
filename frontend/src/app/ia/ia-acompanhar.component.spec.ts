@@ -87,7 +87,7 @@ describe('IaAcompanharComponent', () => {
       expect(r.request.method).toBe('GET');
       flush(r, geracao());
       expect(texto('[data-teste="pendente"]')).toBe(
-        'Gerando… pode fechar esta tela, o pedido fica salvo.',
+        'Gerando…Pode fechar esta tela, o pedido fica salvo.',
       );
       expect(el().querySelector('[data-teste="status"]')?.getAttribute('aria-live')).toBe('polite');
     });

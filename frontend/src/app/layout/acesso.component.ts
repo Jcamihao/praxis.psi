@@ -1,6 +1,7 @@
 import { Component } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { KeyRound, LucideAngularModule, ShieldCheck, UserCheck } from 'lucide-angular';
+import { KeyRound, ShieldCheck, UserCheck } from 'lucide-angular';
+import { IconComponent } from '../ui/icon.component';
 import { WordmarkComponent } from '../ui/wordmark.component';
 
 // Moldura das telas publicas (login e cadastro): formulario de um lado, promessa de sigilo do outro.
@@ -11,23 +12,21 @@ import { WordmarkComponent } from '../ui/wordmark.component';
 // O link leva a /seguranca, onde estao os limites e o que ainda nao esta pronto.
 @Component({
   selector: 'app-acesso',
-  imports: [LucideAngularModule, RouterLink, WordmarkComponent],
+  imports: [IconComponent, RouterLink, WordmarkComponent],
   template: `
     <main class="acesso-principal">
       <div class="acesso-coluna">
-        <p class="marca"><app-wordmark /></p>
+        <p class="acesso-logo"><app-wordmark /></p>
         <ng-content />
       </div>
     </main>
-    <aside class="acesso-sigilo" aria-labelledby="sigilo-titulo">
+    <aside class="acesso-sigilo ds-inverse" aria-labelledby="sigilo-titulo">
       <div class="acesso-coluna">
         <h2 id="sigilo-titulo">Feito para o sigilo clínico</h2>
         <dl>
           <div>
             <dt>
-              <span class="chip chip-acento"
-                ><lucide-icon [img]="icones.KeyRound" [size]="13" [strokeWidth]="1.5"
-              /></span>
+              <span class="chip"><app-icon [name]="icones.KeyRound" /></span>
               Dados cifrados, com chave por clínica
             </dt>
             <dd>
@@ -37,9 +36,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
           </div>
           <div>
             <dt>
-              <span class="chip chip-azul"
-                ><lucide-icon [img]="icones.UserCheck" [size]="13" [strokeWidth]="1.5"
-              /></span>
+              <span class="chip"><app-icon [name]="icones.UserCheck" /></span>
               Cada um vê o que é seu
             </dt>
             <dd>
@@ -49,9 +46,7 @@ import { WordmarkComponent } from '../ui/wordmark.component';
           </div>
           <div>
             <dt>
-              <span class="chip chip-amarelo"
-                ><lucide-icon [img]="icones.ShieldCheck" [size]="13" [strokeWidth]="1.5"
-              /></span>
+              <span class="chip"><app-icon [name]="icones.ShieldCheck" /></span>
               Você aprova, sempre
             </dt>
             <dd>
@@ -69,98 +64,83 @@ import { WordmarkComponent } from '../ui/wordmark.component';
       </div>
     </aside>
   `,
-  // Painel de sigilo na superficie escura do sistema (#141414) com texto creme (16.5:1) e
-  // detalhe em #A9A49B (7.4:1). Flutua com a mesma margem e raio da sidebar do app.
+  // Preto, branco e azul (60/30/10), fundos chapados: coluna do formulario clara e painel de sigilo preto
+  // (texto branco, 21:1; detalhe #C9C9CC). O azul fica so nos icones do painel.
   styles: `
     :host {
       display: grid;
-      gap: 22px;
       min-height: 100vh;
       min-height: 100dvh;
-      padding: 22px 24px;
     }
     .acesso-principal {
       display: grid;
       align-items: center;
-      padding: var(--space-9) 0;
+      padding: var(--space-8) var(--space-6);
     }
     .acesso-coluna {
       width: 100%;
       max-width: 26rem;
       margin-inline: auto;
     }
+    .acesso-logo {
+      margin: 0 0 var(--space-8);
+      font-size: 26px;
+      line-height: 1;
+    }
     .acesso-sigilo {
       display: grid;
       align-items: center;
-      padding: var(--space-9) var(--space-8);
-      color: var(--cream-100);
-      background: var(--bg-sidebar);
-      border-radius: var(--radius-panel);
+      padding: var(--space-10) var(--space-6);
+      color: var(--text-on-inverse);
+      background: var(--bg-inverse);
     }
     h2 {
-      margin: 0 0 var(--space-9);
-      font-size: 26px;
-      letter-spacing: var(--ls-display);
+      margin: 0 0 var(--space-8);
+      font-size: var(--type-section-size);
+      line-height: 1.1;
+      letter-spacing: -0.03em;
       text-wrap: balance;
     }
     dl {
       display: grid;
-      gap: var(--space-8);
+      gap: var(--space-6);
       margin: 0;
+    }
+    dt {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      font-weight: 700;
+    }
+    dd {
+      margin: var(--space-1) 0 0 calc(var(--avatar-sm) + var(--space-3));
+      color: var(--text-on-inverse-2);
+      font-size: var(--type-ui);
+      line-height: 1.5;
     }
     .chip {
       display: grid;
       flex: none;
       place-items: center;
-      width: var(--size-icon-chip);
-      height: var(--size-icon-chip);
-      color: var(--ink-900);
+      width: var(--avatar-sm);
+      height: var(--avatar-sm);
+      color: var(--accent);
+      background: var(--surface-inverse-raised);
       border-radius: 50%;
-    }
-    .chip-acento {
-      background: var(--accent);
-    }
-    .chip-azul {
-      background: var(--blue-300);
-    }
-    .chip-amarelo {
-      background: var(--yellow-300);
     }
     .sigilo-link {
       margin: var(--space-8) 0 0;
     }
     .sigilo-link a {
-      color: var(--ink-300);
+      color: var(--text-on-inverse);
       text-underline-offset: 3px;
-    }
-    .sigilo-link a:focus-visible {
-      outline-color: var(--accent);
-    }
-    dt {
-      display: flex;
-      align-items: center;
-      gap: var(--space-5);
-      font-weight: var(--fw-medium);
-    }
-    dd {
-      margin: var(--space-1) 0 0 calc(var(--size-icon-chip) + var(--space-5));
-      color: var(--ink-300);
     }
     @media (min-width: 60rem) {
       :host {
         grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-        gap: 36px;
       }
       .acesso-sigilo {
-        padding-inline: 56px;
-      }
-      h2 {
-        font-size: var(--fs-logo);
-      }
-    }
-    @media (max-width: 30rem) {
-      :host {
-        padding: var(--space-5);
+        padding-inline: var(--space-14);
       }
     }
   `,

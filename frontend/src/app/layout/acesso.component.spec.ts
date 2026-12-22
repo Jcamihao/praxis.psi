@@ -56,6 +56,13 @@ describe('AcessoComponent (painel de sigilo)', () => {
     expect(a!.textContent!.trim()).toBe('Veja o que protegemos e o que ainda não está pronto');
   });
 
+  it('painel preto chapado (sem gradiente) e logo praxis.psi na coluna do formulario', () => {
+    const estilo = getComputedStyle(painel());
+    expect(estilo.backgroundColor).toBe('rgb(11, 11, 12)');
+    expect(estilo.backgroundImage).toBe('none');
+    expect(el().querySelector('main .acesso-logo')?.textContent).toContain('praxis.psi');
+  });
+
   it('nao promete o que o sistema nao garante', () => {
     const texto = painel().textContent!;
     for (const proibida of [/exclusiv/i, /100%/, /totalmente/i, /inviol[aá]vel/i, /ninguém/i]) {

@@ -1,33 +1,34 @@
 :host {
   display: block;
   width: 100%;
-  max-width: 72rem;
+  max-width: var(--psi-reading-max);
 }
 .ia-cartao {
   display: grid;
   justify-items: start;
   gap: var(--space-4);
-  padding: var(--space-8);
-  background: var(--surface-day);
-  border-radius: var(--radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--space-6);
-  }
   h2,
   p {
     margin: 0;
   }
+  h2 {
+    font-size: var(--psi-card-title-size);
+  }
+  app-notice {
+    width: 100%;
+  }
 }
 .ia-cartao-texto,
-.ia-cartao-contador {
-  color: var(--text-secondary);
+.ia-cartao-contador,
+.ia-cartao-bloqueio {
+  color: var(--text-2);
 }
-.ia-cartao-contador {
-  font-size: var(--fs-day);
-  font-variant-numeric: tabular-nums;
-}
-.ia-cartao-falha {
-  flex-wrap: wrap;
+.ia-cartao-bloqueio {
+  display: flex;
   align-items: center;
-  margin: 0;
+  gap: var(--space-2);
+}
+.ia-cartao-contador {
+  font-size: var(--psi-caption-size);
+  font-variant-numeric: tabular-nums;
 }

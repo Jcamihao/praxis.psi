@@ -2,24 +2,16 @@
   <h1>Entrar</h1>
   <p class="acesso-lead">Acesse os registros da sua clínica.</p>
 
-  <form class="formulario" [formGroup]="form" (ngSubmit)="entrar()" novalidate>
-    <div class="aviso-regiao" aria-live="polite">
-      @if (erroGeral()) {
-        <p class="aviso-erro" data-teste="erro-geral">
-          <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{
-            erroGeral()
-          }}
-        </p>
-      } @else if (sessaoExpirada()) {
-        <p class="aviso-erro" data-teste="sessao-expirada">
-          <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />Sua sessão
-          expirou, entre de novo.
-        </p>
-      }
-    </div>
+  <form class="formulario formulario-campos" [formGroup]="form" (ngSubmit)="entrar()" novalidate>
+    @if (erroGeral()) {
+      <app-notice tone="error" data-teste="erro-geral">{{ erroGeral() }}</app-notice>
+    } @else if (sessaoExpirada()) {
+      <app-notice tone="info" data-teste="sessao-expirada">
+        Sua sessão expirou. Entre de novo.
+      </app-notice>
+    }
 
-    <div class="campo">
-      <label for="login-email">E-mail</label>
+    <app-field label="E-mail" controlId="login-email" [error]="erro('email')">
       <input
         id="login-email"
         type="email"
@@ -30,15 +22,9 @@
         [attr.aria-invalid]="erro('email') ? 'true' : null"
         [attr.aria-describedby]="erro('email') ? 'login-email-erro' : null"
       />
-      <p id="login-email-erro" class="campo-erro" aria-live="polite">
-        @if (erro('email'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
-    <div class="campo">
-      <label for="login-senha">Senha</label>
+    <app-field label="Senha" controlId="login-senha" [error]="erro('senha')">
       <input
         id="login-senha"
         type="password"
@@ -47,17 +33,13 @@
         [attr.aria-invalid]="erro('senha') ? 'true' : null"
         [attr.aria-describedby]="erro('senha') ? 'login-senha-erro' : null"
       />
-      <p id="login-senha-erro" class="campo-erro" aria-live="polite">
-        @if (erro('senha'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
     <button
       app-button
       type="submit"
       full
+      [size]="52"
       [variant]="enviando() ? 'progress' : 'primary'"
       [disabled]="enviando()"
     >

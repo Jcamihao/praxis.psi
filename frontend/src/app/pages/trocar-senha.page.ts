@@ -13,8 +13,10 @@ import {
   erroDeSenhaFraca,
 } from '../core/formulario';
 import { SessaoStore } from '../core/sessao.store';
-import { CircleAlert, LucideAngularModule } from 'lucide-angular';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { FieldComponent } from '../ui/field.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { SenhaDicaComponent } from '../ui/senha-dica.component';
 
 const OBRIGATORIO = {
@@ -27,12 +29,18 @@ const OBRIGATORIO = {
 // ca e o shell esconde a navegacao. Sem ela, e a troca voluntaria pelo link do cabecalho.
 @Component({
   selector: 'app-trocar-senha-page',
-  imports: [ReactiveFormsModule, LucideAngularModule, ButtonComponent, SenhaDicaComponent],
+  imports: [
+    ReactiveFormsModule,
+    ButtonComponent,
+    CardComponent,
+    FieldComponent,
+    NoticeComponent,
+    SenhaDicaComponent,
+  ],
   templateUrl: './trocar-senha.page.html',
   styleUrl: './trocar-senha.page.scss',
 })
 export class TrocarSenhaPage {
-  readonly icones = { CircleAlert };
   private readonly http = inject(HttpClient);
   private readonly sessao = inject(SessaoStore);
   private readonly router = inject(Router);

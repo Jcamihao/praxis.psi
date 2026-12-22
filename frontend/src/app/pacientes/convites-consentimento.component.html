@@ -10,14 +10,10 @@
 
   <div class="aviso-regiao" aria-live="polite">
     @if (erro()) {
-      <p class="aviso-erro" data-teste="convite-erro">
-        <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{ erro() }}
-      </p>
+      <app-notice tone="error" data-teste="convite-erro">{{ erro() }}</app-notice>
     }
     @if (aviso()) {
-      <p class="aviso-ok" data-teste="convite-aviso">
-        <lucide-icon [img]="icones.CircleCheck" [size]="18" [strokeWidth]="1.5" />{{ aviso() }}
-      </p>
+      <app-notice tone="success" data-teste="convite-aviso">{{ aviso() }}</app-notice>
     }
   </div>
 
@@ -43,14 +39,16 @@
           [value]="c.link"
           (click)="selecionar(campoEl)"
         />
-        <button app-button type="button" variant="soft" (click)="copiar()">Copiar link</button>
+        <button app-button type="button" variant="secondary" (click)="copiar()">Copiar link</button>
       </div>
       <p>
         O link vale por 7 dias (até
         <time [attr.datetime]="c.expiraEm">{{ dataHora(c.expiraEm) }}</time
         >); envie por WhatsApp ou e-mail.
       </p>
-      <p class="convites-link-aviso">Este link só aparece agora. Se perder, gere outro.</p>
+      <app-notice tone="serious" class="convites-link-aviso"
+        >Este link só aparece agora. Se perder, gere outro.</app-notice
+      >
     </div>
   }
 
@@ -59,7 +57,7 @@
       <button
         app-button
         type="button"
-        [variant]="criando() ? 'progress' : 'primary'"
+        [variant]="criando() ? 'progress' : 'secondary'"
         [disabled]="criando()"
         (click)="enviarTermo()"
       >
@@ -108,7 +106,8 @@
                   [id]="'conv-cancelar-' + v.id"
                   app-button
                   type="button"
-                  variant="soft"
+                  variant="secondary"
+                  [size]="40"
                   [attr.aria-label]="'Cancelar convite enviado em ' + dataHora(v.criadoEm)"
                   (click)="pedirCancelamento(v.id)"
                 >
@@ -130,7 +129,7 @@
                   <button
                     app-button
                     type="button"
-                    [variant]="cancelando() ? 'progress' : 'primary'"
+                    [variant]="cancelando() ? 'progress' : 'dark'"
                     [disabled]="cancelando()"
                     (click)="cancelar(v.id)"
                   >
@@ -140,7 +139,7 @@
                     [id]="'conv-manter-' + v.id"
                     app-button
                     type="button"
-                    variant="soft"
+                    variant="secondary"
                     [disabled]="cancelando()"
                     (click)="manter(v.id)"
                   >
@@ -154,9 +153,11 @@
       </ul>
     }
   } @else if (erroLista()) {
-    <div class="aviso-erro convites-falha" role="alert" data-teste="convite-erro-lista">
-      <p>Não foi possível carregar os convites. Confira sua conexão.</p>
-      <button app-button type="button" variant="soft" (click)="carregar()">Tentar de novo</button>
-    </div>
+    <app-notice tone="error" data-teste="convite-erro-lista"
+      >Não foi possível carregar os convites. Confira sua conexão.</app-notice
+    >
+    <button app-button type="button" variant="secondary" (click)="carregar()">
+      Tentar de novo
+    </button>
   }
 </section>

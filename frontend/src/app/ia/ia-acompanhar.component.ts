@@ -14,8 +14,12 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { NoticeComponent } from '../ui/notice.component';
+import { StatusDotComponent } from '../ui/status-dot.component';
 import {
   AVISOS_SAIDA,
+  FORMA_GERACAO,
   Geracao,
   IaService,
   TEXTO_ANDAMENTO_OUTRO,
@@ -32,7 +36,7 @@ const FALHAS_MAXIMAS = 5;
 // para ao ficar PRONTO/FALHOU ou ao sair da pagina. So guarda ids e estado, nunca texto clinico.
 @Component({
   selector: 'app-ia-acompanhar',
-  imports: [RouterLink, ButtonComponent],
+  imports: [RouterLink, ButtonComponent, CardComponent, NoticeComponent, StatusDotComponent],
   templateUrl: './ia-acompanhar.component.html',
   styleUrl: './ia-acompanhar.component.scss',
 })
@@ -46,6 +50,7 @@ export class IaAcompanharComponent {
   private readonly injector = inject(Injector);
 
   readonly avisosTexto = AVISOS_SAIDA;
+  readonly forma = FORMA_GERACAO;
   readonly geracao = signal<Geracao | null>(null);
   readonly semRede = signal(false);
   readonly parado = signal(false);

@@ -23,9 +23,7 @@
 
         <div class="aviso-regiao" aria-live="polite">
           @if (erro()) {
-            <p class="aviso-erro" data-teste="erro">
-              <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{ erro() }}
-            </p>
+            <app-notice tone="error" data-teste="erro">{{ erro() }}</app-notice>
           }
         </div>
 

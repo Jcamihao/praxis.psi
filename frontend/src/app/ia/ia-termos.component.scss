@@ -10,9 +10,6 @@
     flex: 1 1 12rem;
     width: auto;
   }
-  [app-button] {
-    margin-top: 0;
-  }
 }
 .ia-termos-lista {
   display: flex;
@@ -25,11 +22,12 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-5);
-    background: var(--cream-200);
+    padding: 0 var(--space-1) 0 var(--space-4);
+    background: var(--surface-sunken);
     border-radius: var(--radius-pill);
   }
 }
 .ia-termo-texto {
+  font-weight: 700;
   overflow-wrap: anywhere;
 }

@@ -1,18 +1,24 @@
 import { Component, OnInit, inject, input, output, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Lock } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
 import { AGORA, descarteUrgente, textoDescarte } from '../core/descarte';
 import { EstadoConsentimento } from '../pacientes/consentimento.service';
 import { dataBr } from '../pacientes/pacientes.page';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { EmptyStateComponent } from '../ui/empty-state.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { IconComponent } from '../ui/icon.component';
 import { PillComponent } from '../ui/pill.component';
+import { StatusDotComponent } from '../ui/status-dot.component';
 import {
   DocumentoResumo,
   DocumentosService,
+  FORMA_STATUS,
   ROTULO_STATUS,
   ROTULO_TIPO,
   StatusDocumento,
-  TOM_STATUS,
 } from './documentos.service';
 
 // Secoes "Prontuario" (so APROVADOS) e "Rascunhos" do detalhe do paciente: so metadados (o texto
@@ -20,7 +26,16 @@ import {
 // as duas listas carregam em sequencia (aprovados, depois rascunhos): nunca ha chamadas simultaneas.
 @Component({
   selector: 'app-documentos-secao',
-  imports: [RouterLink, ButtonComponent, PillComponent],
+  imports: [
+    RouterLink,
+    ButtonComponent,
+    CardComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    IconComponent,
+    PillComponent,
+    StatusDotComponent,
+  ],
   templateUrl: './documentos-secao.component.html',
   styleUrl: './documentos-secao.component.scss',
 })
@@ -36,7 +51,8 @@ export class DocumentosSecaoComponent implements OnInit {
   readonly dataHora = dataHoraBr;
   readonly tipo = ROTULO_TIPO;
   readonly status = ROTULO_STATUS;
-  readonly tom = TOM_STATUS;
+  readonly forma = FORMA_STATUS;
+  readonly icones = { Lock };
   readonly aprovados = signal<DocumentoResumo[] | null>(null);
   readonly rascunhos = signal<DocumentoResumo[] | null>(null);
   readonly erroAprovados = signal(false);

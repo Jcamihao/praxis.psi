@@ -2,19 +2,12 @@
   <h1>Cadastre sua clínica</h1>
   <p class="acesso-lead">Quem cria a conta administra a equipe da clínica.</p>
 
-  <form class="formulario" [formGroup]="form" (ngSubmit)="criar()" novalidate>
-    <div class="aviso-regiao" aria-live="polite">
-      @if (erroGeral()) {
-        <p class="aviso-erro" data-teste="erro-geral">
-          <lucide-icon [img]="icones.CircleAlert" [size]="18" [strokeWidth]="1.5" />{{
-            erroGeral()
-          }}
-        </p>
-      }
-    </div>
+  <form class="formulario formulario-campos" [formGroup]="form" (ngSubmit)="criar()" novalidate>
+    @if (erroGeral()) {
+      <app-notice tone="error" data-teste="erro-geral">{{ erroGeral() }}</app-notice>
+    }
 
-    <div class="campo">
-      <label for="cad-clinica">Nome da clínica</label>
+    <app-field label="Nome da clínica" controlId="cad-clinica" [error]="erro('clinica')">
       <input
         id="cad-clinica"
         type="text"
@@ -24,15 +17,9 @@
         [attr.aria-invalid]="erro('clinica') ? 'true' : null"
         [attr.aria-describedby]="erro('clinica') ? 'cad-clinica-erro' : null"
       />
-      <p id="cad-clinica-erro" class="campo-erro" aria-live="polite">
-        @if (erro('clinica'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
-    <div class="campo">
-      <label for="cad-nome">Seu nome</label>
+    <app-field label="Seu nome" controlId="cad-nome" [error]="erro('nome')">
       <input
         id="cad-nome"
         type="text"
@@ -42,15 +29,9 @@
         [attr.aria-invalid]="erro('nome') ? 'true' : null"
         [attr.aria-describedby]="erro('nome') ? 'cad-nome-erro' : null"
       />
-      <p id="cad-nome-erro" class="campo-erro" aria-live="polite">
-        @if (erro('nome'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
-    <div class="campo">
-      <label for="cad-email">E-mail</label>
+    <app-field label="E-mail" controlId="cad-email" [error]="erro('email')">
       <input
         id="cad-email"
         type="email"
@@ -62,15 +43,9 @@
         [attr.aria-invalid]="erro('email') ? 'true' : null"
         [attr.aria-describedby]="erro('email') ? 'cad-email-erro' : null"
       />
-      <p id="cad-email-erro" class="campo-erro" aria-live="polite">
-        @if (erro('email'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
-    <div class="campo">
-      <label for="cad-senha">Senha</label>
+    <app-field label="Senha" controlId="cad-senha" [error]="erro('senha')">
       <input
         id="cad-senha"
         type="password"
@@ -85,15 +60,14 @@
         [email]="form.controls.email.value"
         [nome]="form.controls.nome.value"
       />
-      <p id="cad-senha-erro" class="campo-erro" aria-live="polite">
-        @if (erro('senha'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
-    <div class="campo">
-      <label for="cad-abordagem">Abordagem principal</label>
+    <app-field
+      label="Abordagem principal"
+      controlId="cad-abordagem"
+      hint="Orienta o tom dos rascunhos da IA."
+      [error]="erro('abordagem')"
+    >
       <div class="campo-select">
         <select
           id="cad-abordagem"
@@ -108,20 +82,15 @@
             <option [value]="a[0]">{{ a[1] }}</option>
           }
         </select>
-        <lucide-icon [img]="icones.ChevronDown" [size]="16" [strokeWidth]="1.5" />
+        <app-icon [name]="icones.ChevronDown" />
       </div>
-      <p id="cad-abordagem-dica" class="campo-dica">Orienta o tom dos rascunhos da IA.</p>
-      <p id="cad-abordagem-erro" class="campo-erro" aria-live="polite">
-        @if (erro('abordagem'); as m) {
-          <lucide-icon [img]="icones.CircleAlert" [size]="14" [strokeWidth]="1.5" />{{ m }}
-        }
-      </p>
-    </div>
+    </app-field>
 
     <button
       app-button
       type="submit"
       full
+      [size]="52"
       [variant]="enviando() ? 'progress' : 'primary'"
       [disabled]="enviando()"
     >

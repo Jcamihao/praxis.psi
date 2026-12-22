@@ -1,21 +1,18 @@
 :host {
   display: block;
   width: 100%;
-  max-width: 72rem;
+  max-width: var(--psi-reading-max);
 }
 .ia-acomp {
   display: grid;
   justify-items: start;
-  gap: var(--space-5);
-  padding: var(--space-8);
-  background: var(--surface-day);
-  border-radius: var(--radius-card);
-  @media (max-width: 40rem) {
-    padding: var(--space-6);
-  }
+  gap: var(--space-4);
   h2,
   p {
     margin: 0;
+  }
+  h2 {
+    font-size: var(--psi-card-title-size);
   }
 }
 .ia-acomp-status {
@@ -25,13 +22,15 @@
   &:empty {
     display: none;
   }
-  .aviso-erro {
-    margin: 0;
+  app-notice {
+    width: 100%;
   }
 }
-.ia-acomp-titulo-pronto {
-  font-size: 20px;
-  font-weight: var(--fw-medium);
+.ia-acomp-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
 }
 .ia-acomp-avisos {
   display: grid;
@@ -43,5 +42,5 @@
 .ia-acoes {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }

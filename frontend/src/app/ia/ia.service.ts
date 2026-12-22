@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { dataHoraBr } from '../core/datas';
 import { mensagemHttp } from '../core/formulario';
+import { StatusShape } from '../ui/status-dot.component';
 
 // Corpo das respostas da IA (contrato.md, Onda B). Nenhuma delas traz o texto clinico, exceto
 // a previa (texto ja anonimizado) e a geracao so devolve ids e estado.
@@ -65,18 +66,18 @@ const MOTIVOS: Record<string, string> = {
 export const mensagemMotivo = (motivo: string | null): string =>
   (motivo && MOTIVOS[motivo]) || 'Não foi possível gerar o rascunho.';
 
-// Tom e texto do estado do pedido (pill sempre com texto: cor nunca e a unica pista).
+// Texto e forma do estado do pedido (a etiqueta sempre leva texto: cor nunca e a unica pista).
 export const ROTULO_GERACAO: Record<EstadoGeracao, string> = {
   PREVIA: 'Prévia',
   PENDENTE: 'Gerando',
   PRONTO: 'Pronto',
   FALHOU: 'Falhou',
 };
-export const TOM_GERACAO: Record<EstadoGeracao, 'pink' | 'blue' | 'yellow'> = {
-  PREVIA: 'yellow',
-  PENDENTE: 'yellow',
-  PRONTO: 'blue',
-  FALHOU: 'pink',
+export const FORMA_GERACAO: Record<EstadoGeracao, StatusShape> = {
+  PREVIA: 'dashed',
+  PENDENTE: 'ring-bold',
+  PRONTO: 'filled',
+  FALHOU: 'square-outline',
 };
 
 // O que um erro de "confirmar" significa para a tela (1o envio e retentativa tratam igual).

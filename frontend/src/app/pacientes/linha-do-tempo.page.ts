@@ -1,9 +1,13 @@
 import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ArrowLeft, LucideAngularModule } from 'lucide-angular';
+import { ArrowLeft } from 'lucide-angular';
 import { dataHoraBr } from '../core/datas';
-import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { EmptyStateComponent } from '../ui/empty-state.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FilterBarComponent, FilterOption } from '../ui/filter-bar.component';
+import { IconComponent } from '../ui/icon.component';
 import { PillComponent } from '../ui/pill.component';
 import {
   Evento,
@@ -15,7 +19,7 @@ import {
 
 type Filtro = 'TUDO' | 'DOCUMENTOS' | 'CONSENTIMENTO';
 
-const FILTROS: { valor: Filtro; rotulo: string }[] = [
+const FILTROS: FilterOption<Filtro>[] = [
   { valor: 'TUDO', rotulo: 'Tudo' },
   { valor: 'DOCUMENTOS', rotulo: 'Documentos' },
   { valor: 'CONSENTIMENTO', rotulo: 'Consentimento' },
@@ -31,7 +35,15 @@ const DO_FILTRO: Record<Filtro, (e: Evento) => boolean> = {
 // URL, storage nem history.state). As leituras saem em sequencia dentro do servico.
 @Component({
   selector: 'app-linha-do-tempo-page',
-  imports: [LucideAngularModule, RouterLink, ButtonComponent, PillComponent],
+  imports: [
+    RouterLink,
+    CardComponent,
+    EmptyStateComponent,
+    ErrorStateComponent,
+    FilterBarComponent,
+    IconComponent,
+    PillComponent,
+  ],
   templateUrl: './linha-do-tempo.page.html',
   styleUrl: './linha-do-tempo.page.scss',
 })

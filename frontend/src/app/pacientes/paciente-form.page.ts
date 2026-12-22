@@ -1,34 +1,23 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, Injector, afterNextRender, computed, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { ArrowLeft, CircleAlert, CircleCheck, LucideAngularModule } from 'lucide-angular';
-import {
-  emailOpcional,
-  focarPrimeiroErro,
-  hojeLocal,
-  mensagemCampo,
-  mensagemHttp,
-  nascimentoValido,
-  nomeCurto,
-  preenchido,
-  telefoneValido,
-} from '../core/formulario';
+import { ArrowLeft, Download } from 'lucide-angular';
+import { mensagemHttp } from '../core/formulario';
 import { DocumentosSecaoComponent } from '../documentos/documentos-secao.component';
 import { PedidosIaSecaoComponent } from '../ia/pedidos-ia-secao.component';
 import { BAIXAR_ARQUIVO } from '../core/download';
 import { ButtonComponent } from '../ui/button.component';
+import { CardComponent } from '../ui/card.component';
+import { DialogComponent } from '../ui/dialog.component';
+import { ErrorStateComponent } from '../ui/error-state.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { ConsentimentoCardComponent } from './consentimento-card.component';
 import { EstadoConsentimento } from './consentimento.service';
+import { DadosPaciente, PacienteDadosFormComponent } from './paciente-dados-form.component';
 import { AvisoPacientes } from './pacientes.page';
 import { Paciente, PacientesService } from './pacientes.service';
-
-const OBRIGATORIO = {
-  nome: 'Informe o nome do paciente.',
-  nascimento: 'Informe uma data válida.',
-  telefone: 'Informe um telefone válido.',
-  email: 'Informe um e-mail válido.',
-};
 
 // Recado que as telas de documento deixam no state da navegacao ao voltar para o paciente
 // (so um codigo fixo, nunca texto de documento: o state vai para o historico do navegador).
@@ -53,15 +42,20 @@ function normalizarNome(s: string): string {
   return s.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR');
 }
 
-// Criar (/pacientes/novo) e ver/editar (/pacientes/:id) usam a mesma tela: o id da rota decide.
+// Ficha do paciente (/pacientes/:id). O cadastro e um dialogo na lista (ver PacientesPage).
 @Component({
   selector: 'app-paciente-form-page',
   imports: [
-    ReactiveFormsModule,
-    LucideAngularModule,
     RouterLink,
     ButtonComponent,
+    CardComponent,
     ConsentimentoCardComponent,
+    DialogComponent,
+    ErrorStateComponent,
+    FieldComponent,
+    IconComponent,
+    NoticeComponent,
+    PacienteDadosFormComponent,
     DocumentosSecaoComponent,
     PedidosIaSecaoComponent,
   ],
@@ -69,18 +63,17 @@ function normalizarNome(s: string): string {
   styleUrl: './paciente-form.page.scss',
 })
 export class PacienteFormPage {
-  readonly icones = { ArrowLeft, CircleAlert, CircleCheck };
+  readonly icones = { ArrowLeft, Download };
   private readonly servico = inject(PacientesService);
   private readonly router = inject(Router);
-  readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id');
+  readonly id = inject(ActivatedRoute).snapshot.paramMap.get('id') as string;
 
   readonly avisoDetalhe = this.lerAviso();
   // Estado do consentimento, vindo do cartao; a secao Documentos so nasce depois dele.
   readonly consentimento = signal<EstadoConsentimento | null>(null);
   // "Pedidos de IA" so pede a lista depois das listas de documentos: tudo em sequencia.
   readonly documentosCarregados = signal(false);
-  readonly hoje = hojeLocal();
-  readonly carregando = signal(this.id !== null);
+  readonly carregando = signal(true);
   readonly erroCarga = signal(false);
   readonly enviando = signal(false);
   readonly erroGeral = signal('');
@@ -92,6 +85,8 @@ export class PacienteFormPage {
   readonly nomeDigitado = signal('');
   // Nome salvo (o que aparece na lista), nao o que esta editado no campo.
   readonly nomeSalvo = signal('');
+  // Paciente carregado/salvo: alimenta o formulario de dados.
+  readonly paciente = signal<Paciente | null>(null);
   // Exportacao (so no detalhe): confirmacao inline; `exportando` trava a chamada (uma so por vez).
   readonly baixar = inject(BAIXAR_ARQUIVO);
   readonly confirmandoExportacao = signal(false);
@@ -102,27 +97,11 @@ export class PacienteFormPage {
     const alvo = normalizarNome(this.nomeSalvo());
     return alvo !== '' && normalizarNome(this.nomeDigitado()) === alvo;
   });
-  readonly form = new FormGroup({
-    nome: new FormControl('', { nonNullable: true, validators: [preenchido, nomeCurto] }),
-    nascimento: new FormControl('', { nonNullable: true, validators: [nascimentoValido] }),
-    telefone: new FormControl('', { nonNullable: true, validators: [telefoneValido] }),
-    email: new FormControl('', { nonNullable: true, validators: [emailOpcional] }),
-  });
 
   private readonly injector = inject(Injector);
 
   constructor() {
-    if (this.id) this.carregar(this.id);
-  }
-
-  erro(nome: keyof typeof OBRIGATORIO): string {
-    return mensagemCampo(this.form.controls[nome], OBRIGATORIO[nome]);
-  }
-
-  limparNascimento(): void {
-    this.form.controls.nascimento.setValue('');
-    this.form.controls.nascimento.markAsDirty();
-    document.getElementById('pc-nascimento')?.focus();
+    this.carregar(this.id);
   }
 
   carregar(id: string): void {
@@ -143,52 +122,24 @@ export class PacienteFormPage {
     });
   }
 
-  salvar(): void {
+  salvar(d: DadosPaciente): void {
     if (this.enviando()) return;
     this.erroGeral.set('');
     this.confirmacao.set('');
-    if (this.form.invalid) {
-      this.form.markAllAsTouched();
-      focarPrimeiroErro(this.form, 'pc');
-      return;
-    }
     this.enviando.set(true);
-    const v = this.form.getRawValue();
-    const nome = v.nome.trim();
-    const nascimento = v.nascimento.trim();
-    const telefone = v.telefone.trim();
-    const email = v.email.trim();
-
-    if (this.id) {
-      // PATCH: campo vazio vira null e o servidor limpa o dado.
-      this.servico
-        .atualizar(this.id, {
-          nome,
-          nascimento: nascimento || null,
-          telefone: telefone || null,
-          email: email || null,
-        })
-        .subscribe({
-          next: (p) => {
-            this.enviando.set(false);
-            this.preencher(p);
-            this.confirmacao.set('Alterações salvas.');
-          },
-          error: (e) => this.falhar(e),
-        });
-      return;
-    }
+    // PATCH: campo vazio vira null e o servidor limpa o dado.
     this.servico
-      .criar({
-        nome,
-        ...(nascimento && { nascimento }),
-        ...(telefone && { telefone }),
-        ...(email && { email }),
+      .atualizar(this.id, {
+        nome: d.nome,
+        nascimento: d.nascimento || null,
+        telefone: d.telefone || null,
+        email: d.email || null,
       })
       .subscribe({
-        next: () => {
+        next: (p) => {
           this.enviando.set(false);
-          void this.router.navigateByUrl('/pacientes', { state: { aviso: 'criado' } });
+          this.preencher(p);
+          this.confirmacao.set('Alterações salvas.');
         },
         error: (e) => this.falhar(e),
       });
@@ -214,7 +165,7 @@ export class PacienteFormPage {
   }
 
   excluirPaciente(): void {
-    if (this.excluindo() || !this.podeExcluir() || !this.id) return;
+    if (this.excluindo() || !this.podeExcluir()) return;
     this.excluindo.set(true);
     this.erroExclusao.set('');
     this.servico.excluir(this.id).subscribe({
@@ -243,7 +194,6 @@ export class PacienteFormPage {
     this.erroExportacao.set('');
     this.sucessoExportacao.set('');
     this.confirmandoExportacao.set(true);
-    this.focar('pc-exportar-confirmar');
   }
 
   cancelarExportacao(): void {
@@ -254,7 +204,7 @@ export class PacienteFormPage {
   }
 
   exportarPaciente(): void {
-    if (this.exportando() || !this.id) return;
+    if (this.exportando()) return;
     this.exportando.set(true);
     this.erroExportacao.set('');
     this.sucessoExportacao.set('');
@@ -309,12 +259,7 @@ export class PacienteFormPage {
 
   private preencher(p: Paciente): void {
     this.nomeSalvo.set(p.nome);
-    this.form.reset({
-      nome: p.nome,
-      nascimento: p.nascimento ?? '',
-      telefone: p.telefone ?? '',
-      email: p.email ?? '',
-    });
+    this.paciente.set(p);
   }
 
   private falhar(e: HttpErrorResponse): void {

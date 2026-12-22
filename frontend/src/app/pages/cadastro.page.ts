@@ -15,8 +15,11 @@ import {
 } from '../core/formulario';
 import { Eu, SessaoStore } from '../core/sessao.store';
 import { AcessoComponent } from '../layout/acesso.component';
-import { ChevronDown, CircleAlert, LucideAngularModule } from 'lucide-angular';
+import { ChevronDown } from 'lucide-angular';
 import { ButtonComponent } from '../ui/button.component';
+import { FieldComponent } from '../ui/field.component';
+import { IconComponent } from '../ui/icon.component';
+import { NoticeComponent } from '../ui/notice.component';
 import { SenhaDicaComponent } from '../ui/senha-dica.component';
 
 const OBRIGATORIO = {
@@ -35,14 +38,16 @@ const texto = () => new FormControl('', { nonNullable: true, validators: [preenc
     ReactiveFormsModule,
     RouterLink,
     AcessoComponent,
-    LucideAngularModule,
     ButtonComponent,
+    FieldComponent,
+    IconComponent,
+    NoticeComponent,
     SenhaDicaComponent,
   ],
   templateUrl: './cadastro.page.html',
 })
 export class CadastroPage {
-  readonly icones = { ChevronDown, CircleAlert };
+  readonly icones = { ChevronDown };
   private readonly http = inject(HttpClient);
   private readonly sessao = inject(SessaoStore);
   private readonly router = inject(Router);

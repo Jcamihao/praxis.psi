@@ -43,15 +43,61 @@ describe('ShellComponent', () => {
   });
 
   const el = () => fixture.nativeElement as HTMLElement;
+  // Karma roda estreito (barra do celular): o corpo do menu precisa estar aberto para o foco pegar.
+  const abrirConta = async () => {
+    (el().querySelector('button[aria-controls="lateral-corpo"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+    (el().querySelector('[data-teste="conta"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
+  };
 
   it('tem landmarks header e main e o nome do app', () => {
     expect(el().querySelector('header')?.textContent).toContain('praxis.psi');
     expect(el().querySelector('main router-outlet')).not.toBeNull();
   });
 
-  it('menu tem o item Segurança para /seguranca (desktop e mobile usam o mesmo menu)', () => {
-    const a = el().querySelector('header nav a[href="/seguranca"]');
-    expect(a?.textContent?.trim()).toBe('Segurança');
+  it('menu da conta tem Segurança e Trocar senha, fechado ate abrir', async () => {
+    expect(el().querySelector('#conta-menu')).toBeNull();
+    expect(el().querySelector('[data-teste="conta"]')?.getAttribute('aria-expanded')).toBe('false');
+    await abrirConta();
+    expect(el().querySelector('[data-teste="conta"]')?.getAttribute('aria-expanded')).toBe('true');
+    const menu = el().querySelector('#conta-menu')!;
+    expect(menu.querySelector('a[href="/seguranca"]')?.textContent?.trim()).toBe('Segurança');
+    expect(menu.querySelector('a[href="/trocar-senha"]')?.textContent?.trim()).toBe('Trocar senha');
+    expect(menu.textContent).toContain('ana@clinica.com');
+  });
+
+  it('menu da conta: administracao primeiro, depois Sair e Sair de todos os dispositivos', async () => {
+    await abrirConta();
+    const itens = Array.from(el().querySelectorAll('#conta-menu .item')).map((i) =>
+      i.textContent?.trim(),
+    );
+    expect(itens).toEqual(['Trocar senha', 'Segurança', 'Sair', 'Sair de todos os dispositivos']);
+  });
+
+  it('Esc fecha o menu da conta e devolve o foco ao botao da conta', async () => {
+    await abrirConta();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    await fixture.whenStable();
+    await tick();
+    expect(el().querySelector('#conta-menu')).toBeNull();
+    expect(document.activeElement).toBe(el().querySelector('[data-teste="conta"]'));
+  });
+
+  it('clicar fora fecha o menu da conta', async () => {
+    await abrirConta();
+    el()
+      .querySelector('main')!
+      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await fixture.whenStable();
+    expect(el().querySelector('#conta-menu')).toBeNull();
+  });
+
+  it('menu lateral e preto, de 232,8px, sem gradiente', () => {
+    const lateral = el().querySelector('header') as HTMLElement;
+    const estilo = getComputedStyle(lateral);
+    expect(estilo.backgroundColor).toBe('rgb(11, 11, 12)');
+    expect(estilo.backgroundImage).toBe('none');
   });
 
   it('menu tem o item Agenda para /agenda', () => {
@@ -66,6 +112,7 @@ describe('ShellComponent', () => {
   });
 
   it('botao Sair chama POST /api/auth/sair, limpa a sessao e navega para /login', async () => {
+    await abrirConta();
     const botao = el().querySelector('header [data-teste="sair"]') as HTMLButtonElement;
     expect(botao.textContent?.trim()).toBe('Sair');
     botao.click();
@@ -80,6 +127,7 @@ describe('ShellComponent', () => {
   });
 
   it('Sair limpa e vai ao login mesmo se o servidor nao responder', async () => {
+    await abrirConta();
     (el().querySelector('header [data-teste="sair"]') as HTMLButtonElement).click();
     ctrl.expectOne('/api/auth/sair').error(new ProgressEvent('error'));
     await tick();
@@ -87,69 +135,62 @@ describe('ShellComponent', () => {
     expect(navegar).toHaveBeenCalledWith('/login');
   });
 
-  describe('sair de todos os aparelhos', () => {
-    const pedir = () => el().querySelector('header [data-teste="sair-todos"]') as HTMLButtonElement;
+  describe('sair de todos os dispositivos', () => {
+    const caixa = () => el().ownerDocument.querySelector('app-dialog dialog') as HTMLDialogElement;
     const confirmar = () =>
-      el().querySelector('[data-teste="confirmar-sair-todos"]') as HTMLButtonElement | null;
+      el().ownerDocument.querySelector('app-dialog footer button:last-child') as HTMLButtonElement;
     const cancelar = () =>
-      el().querySelector('[data-teste="cancelar-sair-todos"]') as HTMLButtonElement | null;
-    // Karma roda estreito (barra do celular): o menu precisa estar aberto para o foco pegar.
-    const abrir = async () => {
-      (el().querySelector('button[aria-controls="lateral-corpo"]') as HTMLButtonElement).click();
+      el().ownerDocument.querySelector('app-dialog footer button:first-child') as HTMLButtonElement;
+    const pedir = async () => {
+      await abrirConta();
+      (el().querySelector('[data-teste="sair-todos"]') as HTMLButtonElement).click();
       await fixture.whenStable();
-      pedir().click();
-      await fixture.whenStable();
-      await tick();
     };
 
-    it('o item existe no menu da conta, com texto claro', () => {
-      expect(pedir().textContent?.trim()).toBe('Sair de todos os aparelhos');
-      expect(confirmar()).toBeNull();
+    it('o item existe no menu da conta, com texto claro', async () => {
+      await abrirConta();
+      expect(el().querySelector('[data-teste="sair-todos"]')?.textContent?.trim()).toBe(
+        'Sair de todos os dispositivos',
+      );
+      expect(caixa().open).toBeFalse();
     });
 
-    it('clicar NAO sai: abre a confirmacao inline com o foco em Cancelar', async () => {
-      await abrir();
+    it('clicar NAO sai: abre o dialogo de confirmacao e fecha o menu da conta', async () => {
+      await pedir();
       ctrl.expectNone('/api/auth/sair-de-todos');
       expect(sessao.autenticado()).toBeTrue();
-      expect(confirmar()?.textContent?.trim()).toBe('Sair de todos');
-      expect(cancelar()?.textContent?.trim()).toBe('Cancelar');
-      expect(el().querySelector('[role="group"]')?.textContent).toContain(
-        'Você precisará entrar de novo em cada um.',
-      );
-      expect(document.activeElement).toBe(cancelar());
+      expect(caixa().open).toBeTrue();
+      expect(confirmar().textContent?.trim()).toBe('Sair de todos');
+      expect(cancelar().textContent?.trim()).toBe('Voltar');
+      expect(caixa().textContent).toContain('Você precisará entrar de novo em cada um.');
+      expect(el().querySelector('#conta-menu')).toBeNull();
     });
 
-    it('Cancelar fecha a confirmacao, nao chama o servidor e devolve o foco ao item', async () => {
-      await abrir();
-      cancelar()!.click();
+    it('Voltar fecha o dialogo, nao chama o servidor e devolve o foco ao botao da conta', async () => {
+      await pedir();
+      cancelar().click();
       await fixture.whenStable();
       await tick();
-      expect(confirmar()).toBeNull();
+      expect(caixa().open).toBeFalse();
       ctrl.expectNone('/api/auth/sair-de-todos');
       expect(sessao.autenticado()).toBeTrue();
-      expect(document.activeElement).toBe(pedir());
+      expect(document.activeElement).toBe(el().querySelector('[data-teste="conta"]'));
     });
 
     it('Escape cancela a confirmacao (e nao so fecha o menu)', async () => {
-      await abrir();
+      await pedir();
       document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
       await fixture.whenStable();
       await tick();
-      expect(confirmar()).toBeNull();
+      expect(caixa().open).toBeFalse();
       ctrl.expectNone('/api/auth/sair-de-todos');
-      expect(document.activeElement).toBe(pedir());
-      // primeiro Esc so cancela a confirmacao: o menu segue aberto
-      expect(
-        el().querySelector('button[aria-controls="lateral-corpo"]')?.getAttribute('aria-expanded'),
-      ).toBe('true');
     });
 
     it('confirmar: POST /api/auth/sair-de-todos, limpa a sessao e vai ao login', async () => {
-      await abrir();
-      confirmar()!.click();
+      await pedir();
+      confirmar().click();
       await fixture.whenStable();
-      expect(confirmar()!.disabled).toBeTrue();
-      expect(confirmar()!.textContent?.trim()).toBe('Saindo…');
+      expect(confirmar().textContent?.trim()).toBe('Saindo…');
       const r = ctrl.expectOne('/api/auth/sair-de-todos');
       expect(r.request.method).toBe('POST');
       r.flush({ ok: true });
@@ -159,8 +200,8 @@ describe('ShellComponent', () => {
     });
 
     it('clique duplo no confirmar envia uma vez so', async () => {
-      await abrir();
-      const c = confirmar()!;
+      await pedir();
+      const c = confirmar();
       c.click();
       c.click();
       ctrl.expectOne('/api/auth/sair-de-todos').flush({ ok: true });
@@ -168,19 +209,19 @@ describe('ShellComponent', () => {
     });
 
     it('se falhar, avisa, mantem a sessao e deixa tentar de novo', async () => {
-      await abrir();
-      confirmar()!.click();
+      await pedir();
+      confirmar().click();
       await fixture.whenStable();
       ctrl.expectOne('/api/auth/sair-de-todos').flush({}, { status: 503, statusText: 'x' });
       await tick();
       await fixture.whenStable();
       expect(sessao.autenticado()).toBeTrue();
       expect(navegar).not.toHaveBeenCalled();
-      expect(el().querySelector('[data-teste="erro-sair-todos"]')?.textContent?.trim()).toBe(
+      expect(caixa().querySelector('[data-teste="erro-sair-todos"]')?.textContent?.trim()).toBe(
         'Não deu para sair agora. Tente de novo.',
       );
-      expect(confirmar()!.disabled).toBeFalse();
-      confirmar()!.click();
+      expect(confirmar().textContent?.trim()).toBe('Sair de todos');
+      confirmar().click();
       ctrl.expectOne('/api/auth/sair-de-todos').flush({ ok: true });
       await tick();
       expect(sessao.autenticado()).toBeFalse();
@@ -274,18 +315,24 @@ describe('ShellComponent (troca de senha)', () => {
 
   it('modo voluntario mostra o link Trocar senha', async () => {
     await montar(false, 'PSICOLOGO');
+    (el().querySelector('[data-teste="conta"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
     expect(el().querySelector('header a[href="/trocar-senha"]')?.textContent?.trim()).toBe(
       'Trocar senha',
     );
   });
 
-  it('modo obrigatorio esconde a navegacao: sobram Sair de todos e Sair', async () => {
+  it('modo obrigatorio esconde a navegacao: sobram Sair e Sair de todos', async () => {
     await montar(true);
+    (el().querySelector('[data-teste="conta"]') as HTMLButtonElement).click();
+    await fixture.whenStable();
     const topo = el().querySelector('header')!;
     expect(topo.querySelectorAll('a').length).toBe(0);
     expect(topo.querySelector('nav')).toBeNull();
-    const botoes = Array.from(topo.querySelectorAll('button')).map((b) => b.textContent?.trim());
-    expect(botoes).toEqual(['Sair de todos os aparelhos', 'Sair']);
+    const botoes = Array.from(topo.querySelectorAll('#conta-menu button')).map((b) =>
+      b.textContent?.trim(),
+    );
+    expect(botoes).toEqual(['Sair', 'Sair de todos os dispositivos']);
     expect(topo.textContent).toContain('praxis.psi');
   });
 

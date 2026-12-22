@@ -1,6 +1,6 @@
 # praxis.psi — Lista de features (fonte única da ordem de construção)
 
-Aprovada pelo dono em 2026-10-30. Recomeço do zero. Fase 1 (itens 1-8), item 41 e Fase 1.5 (59-64, 57) feitos e verificados em 2026-10-30/31 e 11-01 (back 141 unit + 134 e2e, front 118, integração real no navegador 19/19; Postgres 16 do Docker na Fase 1, embutido 18 na 1.5 porque o Docker ficou desligado). Visual: design system em docs/DESIGN-SYSTEM.md aplicado.
+Aprovada pelo dono em 2026-10-30. Recomeço do zero. Fase 1 (itens 1-8), item 41 e Fase 1.5 (59-64, 57) feitos e verificados em 2026-10-30/31 e 11-01 (back 141 unit + 134 e2e, front 118, integração real no navegador 19/19; Postgres 16 do Docker na Fase 1, embutido 18 na 1.5 porque o Docker ficou desligado). Visual: design system Praxis v4 (docs/DESIGN-SYSTEM-PRAXIS-V4.md; o intelly antigo está em docs/arquivo/).
 Spec e plano antigos em `docs/superpowers/` são só referência (decisões e riscos), não a ordem.
 
 Legenda: **[B]** só back · **[F]** só front · **[M]** misto (back e tela juntos, no mesmo módulo).
@@ -153,5 +153,5 @@ Só as IDEIAS foram aproveitadas, adaptadas à psicologia; nenhum código ou tex
 - [ ] 83. [M] Escalas clínicas (PHQ-9, GAD-7 etc.) com gráfico de evolução (licença de cada escala a conferir antes)
 - [ ] 84. [B] Documentos em PDF para imprimir e ASSINAR À MÃO (declaração de comparecimento, relatório, encaminhamento, orientações); absorve os itens 30 e 38
 - [ ] 85. [M] Áudio e transcrição da sessão (é o item 37; exige consentimento específico de gravação, áudio apagado ao fim da transcrição, plano B de até 48 h se falhar)
-- [ ] 87. [F] Migração do front para o design system Praxis v4 (decisão do dono, 2026-12-21; feita pelo Claude Design a partir do bloco 00 de `docs/PROMPT-TELAS.md`; o agente de código não faz). Navegação pendente
+- [x] 87. [F] Migração do front para o design system Praxis v4 (decisão do dono, 2026-12-21; FEITA PELO AGENTE de código por pedido do dono, em fases F1 a F6 do plano `docs/superpowers/plans/2026-12-21-design-system-praxis-v4-plan.md`; menu lateral mantido)
 - [ ] 86. [processo] Assinatura eletrônica simples nos documentos: SÓ depois de um plano explicado ao dono (ele quer entender); apoia-se na aprovação humana (item 15) e na trilha de auditoria (item 11). Certificado ICP-Brasil fica como evolução futura; confirmar antes se o CFP exige ou oferece certificado

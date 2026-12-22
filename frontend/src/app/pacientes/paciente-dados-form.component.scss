@@ -19,13 +19,34 @@
     width: 100%;
   }
 }
+// "Limpar" fica dentro do campo, a direita do campo, depois do icone de calendario nativo.
 .campo-data {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3);
-  align-items: center;
+  position: relative;
   input {
-    flex: 1 1 12rem;
+    width: 100%;
+  }
+  input:has(+ .limpar-data) {
+    padding-right: 5.5rem;
+  }
+}
+.limpar-data {
+  position: absolute;
+  top: 50%;
+  right: var(--space-4);
+  transform: translateY(-50%);
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  font-size: var(--type-label);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+  &:hover {
+    color: var(--text-1);
   }
 }
 .rodape {

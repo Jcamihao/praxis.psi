@@ -219,11 +219,7 @@ describe('PacienteFormPage', () => {
       await carregar();
       digitar('telefone', '');
       digitar('email', '  ');
-      (
-        Array.from(el().querySelectorAll('button')).find(
-          (b) => b.textContent?.trim() === 'Limpar data',
-        ) as HTMLButtonElement
-      ).click();
+      (el().querySelector('button[aria-label="Limpar data"]') as HTMLButtonElement).click();
       await fixture.whenStable();
       await enviar();
       const r = ctrl.expectOne(`/api/pacientes/${ID}`);

@@ -136,14 +136,12 @@ describe('PacienteDadosFormComponent', () => {
       document.body.appendChild(el());
       digitar('nascimento', '1990-05-17');
       await fixture.whenStable();
-      const limpar = Array.from(el().querySelectorAll('button')).find(
-        (b) => b.textContent?.trim() === 'Limpar data',
-      ) as HTMLButtonElement;
+      const limpar = el().querySelector('button[aria-label="Limpar data"]') as HTMLButtonElement;
       limpar.click();
       await fixture.whenStable();
       expect(campo('nascimento').value).toBe('');
       expect(document.activeElement).toBe(campo('nascimento'));
-      expect(el().textContent).not.toContain('Limpar data');
+      expect(el().querySelector('button[aria-label="Limpar data"]')).toBeNull();
       el().remove();
     });
 

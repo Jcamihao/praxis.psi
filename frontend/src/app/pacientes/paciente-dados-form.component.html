@@ -35,8 +35,13 @@
         [attr.aria-describedby]="erro('nascimento') ? 'pc-nascimento-erro' : null"
       />
       @if (form.controls.nascimento.value) {
-        <button app-button type="button" variant="secondary" (click)="limparNascimento()">
-          Limpar data
+        <button
+          type="button"
+          class="limpar-data"
+          aria-label="Limpar data"
+          (click)="limparNascimento()"
+        >
+          Limpar
         </button>
       }
     </div>

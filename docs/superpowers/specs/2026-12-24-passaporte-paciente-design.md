@@ -141,14 +141,14 @@ Controladora aninhada `pacientes/:pacienteId/passaportes`, no padrão de
   - válido → `200 { valido: true, psicologo: <nome>, expiraEm }` (primeiro nome
     do psicólogo que emitiu, para o paciente saber de onde veio; **nunca** o
     nome do paciente, que quem tem o link já é)
-  - inexistente, usado, expirado ou de clínica desconhecida → `410` com a mesma
-    resposta genérica (`{ valido: false }`), sem distinguir os casos, como o
-    termo por link
+  - inexistente, usado, cancelado, expirado ou de clínica desconhecida → `404`
+    com o mesmo corpo `{ message: 'Link invalido ou expirado' }` (`LINK_INVALIDO`),
+    sem distinguir os casos, como o termo por link (sem oráculo)
 - `POST /publico/passaporte/:token` — entrega a resposta:
   - corpo `{ comoEsta, sono, apetite, trazer?, semana? }`, notas inteiras 0–10
     validadas no servidor, textos com teto de 2 000 caracteres
   - `201` → enviado; marca o convite `USADO` com UPDATE condicional; o segundo
-    POST no mesmo token recebe o mesmo `410` genérico
+    POST no mesmo token recebe o mesmo `404` genérico
   - limite de requisições por token e por IP igual ao do consentimento público;
     nenhum texto do formulário vai para log
   - o POST grava auditoria `PASSAPORTE_RESPONDIDO` (sem conteúdo) na mesma
@@ -199,7 +199,7 @@ obrigatório, com mutantes** (regra do dono):
 
 - Unit: validação de notas/textos, máquina de estados do convite (duas entregas
   concorrentes → uma resposta), expiração, `aadDe` dos cinco campos.
-- E2E: fluxo completo convite → link → POST público → leitura na ficha; 410
+- E2E: fluxo completo convite → link → POST público → leitura na ficha; 404
   idêntico para token inexistente/usado/expirado; psicólogo A não cria nem lê
   passaporte de paciente de B (404 idêntico); ADMIN não lê resposta de colega;
   leitura sem contexto de clínica = zero linhas; UPDATE/DELETE na resposta

@@ -121,16 +121,17 @@ Controladora aninhada `pacientes/:pacienteId/passaportes`, no padrão de
 `pacientes/:pacienteId/convites-consentimento`:
 
 - `POST /pacientes/:pacienteId/passaportes` — cria o convite. Corpo vazio.
-  Cancela o PENDENTE anterior (§5.1). Resposta `201 { id, token, url,
-  expiraEm }` — o link completo (`{PRAXIS_APP_URL}/passaporte/{token}`) é
-  devolvido **uma única vez**, para o psicólogo copiar; nunca aparece em
-  nenhuma listagem nem em log. Auditoria `ENVIOU_PASSAPORTE` (e
-  `CANCELOU_PASSAPORTE` se havia PENDENTE), sem conteúdo, na mesma transação.
+  Cancela o PENDENTE anterior (§5.1). Resposta `201 { id, link, expiraEm }`
+  (mesmo formato do convite de consentimento) — o link completo
+  (`{PRAXIS_APP_URL}/passaporte/{token}`) é devolvido **uma única vez**, para o
+  psicólogo copiar; nunca aparece em nenhuma listagem nem em log. Auditoria
+  `ENVIOU_PASSAPORTE` (e `CANCELOU_PASSAPORTE` se havia PENDENTE), sem
+  conteúdo, na mesma transação.
 - `GET /pacientes/:pacienteId/passaportes` — lista só as **respostas** do
   paciente (convites sem resposta não aparecem): `[{ id, respondidoEm,
   comoEsta, sono, apetite, trazer, semana }]`, mais recentes primeiro, texto
-  decifrado, até 50 (mesmo teto do convite; mais que isso é item futuro).
-  Leitura simples do dono não audita, como a leitura de documentos.
+  decifrado, até 20 (mesmo teto `LISTA_MAX` do convite; mais que isso é item
+  futuro). Leitura simples do dono não audita, como a leitura de documentos.
 - `POST /pacientes/:pacienteId/passaportes/:id/cancelar` — cancela o PENDENTE
   (espelho do cancelar do consentimento), para o psicólogo revogar um link
   enviado por engano.

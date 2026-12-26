@@ -80,6 +80,38 @@ export class TenantPrismaService {
     }, OPCOES_TX);
   }
 
+  // Fluxo PUBLICO do Passaporte do Paciente (item 80): mesmo contrato de `runConvite`, com o
+  // SHA-256 do token em `app.passaporte_hash`. A transacao abre as policies `*_por_token` do
+  // convite; `assumirDono` poe clinica e psicologo LIDOS DO CONVITE para gravar a resposta.
+  runPassaporte<T>(
+    tokenHash: string,
+    fn: (
+      tx: Prisma.TransactionClient,
+      assumirDono: (dono: {
+        clinicaId: string;
+        psicologoId: string;
+      }) => Promise<void>,
+    ) => Promise<T>,
+  ): Promise<T> {
+    if (!/^[0-9a-f]{64}$/.test(tokenHash)) {
+      return Promise.reject(new Error('tokenHash invalido'));
+    }
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT set_config('app.passaporte_hash', ${tokenHash}, true)`;
+      const assumirDono = async (dono: {
+        clinicaId: string;
+        psicologoId: string;
+      }) => {
+        if (!isUUID(dono.clinicaId) || !isUUID(dono.psicologoId)) {
+          throw new Error('dono do passaporte invalido');
+        }
+        await tx.$queryRaw`SELECT set_config('app.current_clinica_id', ${dono.clinicaId}, true)`;
+        await tx.$queryRaw`SELECT set_config('app.current_psicologo_id', ${dono.psicologoId}, true)`;
+      };
+      return fn(tx, assumirDono);
+    }, OPCOES_TX);
+  }
+
   // RENOVACAO da sessao (item 46): o refresh vem de um cookie, sem sessao viva. A transacao abre a
   // policy `sessao_por_hash` com o SHA-256 do refresh (so a linha desse hash, so leitura). Achada a
   // linha, `fn` chama `assumirDono` com clinica e psicologo LIDOS DELA (nunca do cliente): so ai valem

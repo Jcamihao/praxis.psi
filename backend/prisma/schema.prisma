@@ -66,22 +66,24 @@ model Psicologo {
 // Identificadores cifrados (AES-256-GCM, AAD = Paciente|<coluna>|id|psicologoId): o id e
 // gerado no app antes do INSERT porque entra no AAD.
 model Paciente {
-  id                String                 @id
-  clinicaId         String
-  psicologoId       String
-  psicologo         Psicologo              @relation(fields: [psicologoId, clinicaId], references: [id, clinicaId])
-  nomeCifrado       String
-  nascimentoCifrado String?
-  telefoneCifrado   String?
-  emailCifrado      String?
+  id                  String                 @id
+  clinicaId           String
+  psicologoId         String
+  psicologo           Psicologo              @relation(fields: [psicologoId, clinicaId], references: [id, clinicaId])
+  nomeCifrado         String
+  nascimentoCifrado   String?
+  telefoneCifrado     String?
+  emailCifrado        String?
   // Exclusao por anonimizacao (item 26): so a funcao anonimizar_paciente preenche. Nunca volta a NULL.
-  excluidoEm        DateTime?
-  criadoEm          DateTime               @default(now())
-  atualizadoEm      DateTime               @updatedAt
-  consentimentos    Consentimento[]
-  convites          ConviteConsentimento[]
-  documentos        Documento[]
-  compromissos      Compromisso[]
+  excluidoEm          DateTime?
+  criadoEm            DateTime               @default(now())
+  atualizadoEm        DateTime               @updatedAt
+  consentimentos      Consentimento[]
+  convites            ConviteConsentimento[]
+  passaportes         PassaporteConvite[]
+  passaporteRespostas PassaporteResposta[]
+  documentos          Documento[]
+  compromissos        Compromisso[]
 
   // Alvo das FKs compostas das filhas (sessao, documento...): inclui o dono.
   @@unique([id, psicologoId, clinicaId])
@@ -155,6 +157,52 @@ model ConviteConsentimento {
   // Alvo da FK de `Consentimento.conviteId` (inclui o dono, padrao docs/ACESSO.md).
   @@unique([id, pacienteId, psicologoId, clinicaId])
   @@index([clinicaId, psicologoId, pacienteId, criadoEm])
+}
+
+// Passaporte do Paciente (item 80): convite por link, espelho de ConviteConsentimento.
+// So o SHA-256 do token e gravado (CHECK de formato: o token cru nao cabe). Estado PENDENTE ->
+// USADO | CANCELADO e final (trigger, vale para o dono). "Expirado" e derivado (PENDENTE com
+// `expiraEm` passado). Indice unico parcial no banco: 1 PENDENTE por paciente.
+model PassaporteConvite {
+  id          String               @id @default(uuid())
+  clinicaId   String
+  psicologoId String
+  pacienteId  String
+  paciente    Paciente             @relation(fields: [pacienteId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  tokenHash   String               @unique
+  estado      String               @default("PENDENTE")
+  expiraEm    DateTime
+  criadoEm    DateTime             @default(now())
+  usadoEm     DateTime?
+  respostas   PassaporteResposta[]
+
+  // Alvo da FK de `PassaporteResposta.conviteId` (inclui o dono, padrao docs/ACESSO.md).
+  @@unique([id, pacienteId, psicologoId, clinicaId])
+  @@index([clinicaId, psicologoId, pacienteId, criadoEm])
+}
+
+// Resposta do passaporte (item 80): append-only (praxis_app so SELECT/INSERT + trigger).
+// Cinco colunas cifradas por clinica (AES-256-GCM, AAD = PassaporteResposta|<coluna>|id|
+// psicologoId); o id nasce no app. `respondidoEm` e a data/hora da entrega.
+model PassaporteResposta {
+  id              String            @id
+  clinicaId       String
+  psicologoId     String
+  pacienteId      String
+  paciente        Paciente          @relation(fields: [pacienteId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  conviteId       String
+  // Nome real no banco: o literal de 66 chars e truncado em 63 pelo Postgres.
+  convite         PassaporteConvite @relation(fields: [conviteId, pacienteId, psicologoId, clinicaId], references: [id, pacienteId, psicologoId, clinicaId], onDelete: Restrict, map: "PassaporteResposta_conviteId_pacienteId_psicologoId_clinicaId_f")
+  comoEstaCifrado String
+  sonoCifrado     String
+  apetiteCifrado  String
+  trazerCifrado   String
+  semanaCifrado   String
+  respondidoEm    DateTime
+
+  // Uma resposta por convite; inclui o dono (unique ignora RLS, mesmo motivo do Convite).
+  @@unique([conviteId, pacienteId, psicologoId])
+  @@unique([id, pacienteId, psicologoId, clinicaId])
 }
 
 // Documento clinico (item 12): nota bruta, evolucao ou anamnese. O texto (`conteudoCifrado`) e

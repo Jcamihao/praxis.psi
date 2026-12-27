@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { LoggerService } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import { relogio } from '../src/comum/relogio';
 import {
   gerarToken,
   hashToken,
@@ -888,5 +889,135 @@ describe('throttler publico do passaporte (app COM limites)', () => {
     } finally {
       await comLimite.close();
     }
+  });
+});
+
+describe('GET /pacientes/:pacienteId/passaportes (ficha)', () => {
+  const listarPassaportes = (u: Usuario | undefined, pacienteId: string) =>
+    com(u, http().get(`/pacientes/${pacienteId}/passaportes`));
+
+  it('200 [] enquanto nao houver resposta (sem convite, PENDENTE ou CANCELADO)', async () => {
+    const u = await novoUsuario();
+    const p = await novoPaciente(u);
+    expect((await listarPassaportes(u, p).expect(200)).body).toEqual([]);
+    await novoPassaporte(u, p);
+    expect((await listarPassaportes(u, p).expect(200)).body).toEqual([]);
+    const c = await novoPassaporte(u, p);
+    await cancelarPassaporte(u, p, c.id).expect(200);
+    expect((await listarPassaportes(u, p).expect(200)).body).toEqual([]);
+  });
+
+  it('200 resposta decifrada no formato exato da ficha: notas numericas, respondidoEm ISO, zero chaves Cifrado e zero envelope', async () => {
+    const u = await novoUsuario();
+    const p = await novoPaciente(u);
+    const c = await novoPassaporte(u, p);
+    await abrirPassaporte(c.token).expect(200);
+    await responderPassaporte(c.token, {
+      comoEsta: 4,
+      sono: 2,
+      apetite: 3,
+      trazer: 'levar o exame novo',
+      semana: 'Semana de 15 a 21',
+    }).expect(201);
+    const res = await listarPassaportes(u, p).expect(200);
+    expect(res.body).toHaveLength(1);
+    const [r] = res.body as Record<string, unknown>[];
+    expect(Object.keys(r).sort()).toEqual([
+      'apetite',
+      'comoEsta',
+      'id',
+      'respondidoEm',
+      'semana',
+      'sono',
+      'trazer',
+    ]);
+    expect(r).toMatchObject({
+      comoEsta: 4,
+      sono: 2,
+      apetite: 3,
+      trazer: 'levar o exame novo',
+      semana: 'Semana de 15 a 21',
+    });
+    expect(typeof r.comoEsta).toBe('number');
+    expect(typeof r.sono).toBe('number');
+    expect(typeof r.apetite).toBe('number');
+    expect(new Date(r.respondidoEm as string).toISOString()).toBe(
+      r.respondidoEm,
+    );
+    const bruto = JSON.stringify(res.body);
+    expect(bruto).not.toMatch(/Cifrado/i);
+    expect(bruto).not.toContain('v1.k1.');
+    expect(bruto).not.toContain(c.token);
+  });
+
+  it('forasteiro e ADMIN da MESMA clinica recebem o MESMO 404 do paciente inexistente; senha provisoria 403; sem token 401; sem uuid 400', async () => {
+    const admin = await novoUsuario();
+    const email = `colega-lista-${sufixo}-${++n}@teste.local`;
+    await com(admin, http().post('/psicologos'))
+      .send({ nome: 'Colega', email, senha: SENHA, abordagemPadrao: 'TCC' })
+      .expect(201);
+    const colega = { token: await login(email) } as Usuario;
+    await listarPassaportes(colega, randomUUID()).expect(403);
+    const nova = await com(
+      colega,
+      http().post('/auth/trocar-senha').set(CLIENTE),
+    )
+      .send({ senhaAtual: SENHA, novaSenha: 'outra-senha-456' })
+      .expect(200);
+    const a = { token: (nova.body as { token: string }).token } as Usuario;
+    const p = await novoPaciente(a);
+    const c = await novoPassaporte(a, p);
+    await abrirPassaporte(c.token).expect(200);
+    await responderPassaporte(c.token, CORPO_PUBLICO).expect(201);
+    expect((await listarPassaportes(a, p).expect(200)).body).toHaveLength(1);
+
+    const naoExiste = await listarPassaportes(a, randomUUID()).expect(404);
+    expect((await listarPassaportes(admin, p).expect(404)).body).toEqual(
+      naoExiste.body,
+    );
+    const b = await novoUsuario();
+    expect((await listarPassaportes(b, p).expect(404)).body).toEqual(
+      naoExiste.body,
+    );
+    await listarPassaportes(undefined, p).expect(401);
+    await listarPassaportes(a, 'nao-e-uuid').expect(400);
+  });
+
+  it('historico mais recente primeiro com teto de 20; PENDENTE e CANCELADO ficam fora', async () => {
+    const u = await novoUsuario();
+    const p = await novoPaciente(u);
+    const base = Date.now();
+    const spy = jest.spyOn(relogio, 'agora');
+    try {
+      for (let i = 0; i < 21; i++) {
+        const c = await novoPassaporte(u, p);
+        await abrirPassaporte(c.token).expect(200);
+        spy.mockReturnValue(new Date(base + (i + 1) * 3_600_000));
+        await responderPassaporte(c.token, {
+          ...CORPO_PUBLICO,
+          trazer: `resposta ${i}`,
+        }).expect(201);
+      }
+    } finally {
+      spy.mockRestore();
+    }
+    const pendente = await novoPassaporte(u, p);
+    const cancelado = await novoPassaporte(u, p);
+    await cancelarPassaporte(u, p, cancelado.id).expect(200);
+
+    const res = await listarPassaportes(u, p).expect(200);
+    const linhas = res.body as {
+      id: string;
+      trazer: string;
+      respondidoEm: string;
+    }[];
+    expect(linhas).toHaveLength(20);
+    expect(linhas.map((l) => l.trazer)).toEqual(
+      Array.from({ length: 20 }, (_, k) => `resposta ${20 - k}`),
+    );
+    expect(linhas.map((l) => l.id)).not.toContain(pendente.id);
+    expect(linhas.map((l) => l.id)).not.toContain(cancelado.id);
+    const ts = linhas.map((l) => Date.parse(l.respondidoEm));
+    for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeLessThan(ts[i - 1]);
   });
 });

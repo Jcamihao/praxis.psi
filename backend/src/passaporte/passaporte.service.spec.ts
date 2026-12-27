@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { relogio } from '../comum/relogio';
+import {
+  aadDe,
+  CriptografiaService,
+} from '../criptografia/criptografia.service';
 import { hashToken } from '../convite-consentimento/convite.token';
 import type { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { PassaporteService } from './passaporte.service';
@@ -60,6 +64,12 @@ function montar(
     tenant as unknown as TenantPrismaService,
     { registrar },
     { appUrl: APP_URL },
+    // criar/cancelar nao usam criptografia; o fake so fecha o contrato do construtor.
+    {
+      cifrar: jest.fn(),
+      decifrar: jest.fn(),
+      recifrar: jest.fn(),
+    } as unknown as CriptografiaService,
   );
   return { tx, service, registrar, chamadas };
 }
@@ -207,5 +217,198 @@ describe('PassaporteService.cancelar', () => {
       NotFoundException,
     );
     expect(tx.passaporteConvite.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+// ---------- listar (ficha do psicologo) ----------
+
+describe('PassaporteService.listar', () => {
+  const MASTER = '0123456789abcdef'.repeat(4);
+  const MASTER_ORIGINAL = process.env.PRAXIS_MASTER_KEY;
+  let cripto: CriptografiaService;
+
+  beforeAll(() => {
+    const antes = process.env.PRAXIS_MASTER_KEY;
+    process.env.PRAXIS_MASTER_KEY = MASTER;
+    delete process.env.PRAXIS_MASTER_KEYS;
+    delete process.env.PRAXIS_MASTER_KEY_ATUAL;
+    cripto = new CriptografiaService();
+    if (antes === undefined) delete process.env.PRAXIS_MASTER_KEY;
+    else process.env.PRAXIS_MASTER_KEY = antes;
+  });
+  afterAll(() => {
+    if (MASTER_ORIGINAL === undefined) delete process.env.PRAXIS_MASTER_KEY;
+    else process.env.PRAXIS_MASTER_KEY = MASTER_ORIGINAL;
+  });
+
+  // Linha igual a do gravador publico: AAD = PassaporteResposta|coluna|id|psicologoId.
+  function linhaCifrada(id: string, n: number, respondidoEm: Date) {
+    const cifrar = (coluna: string, texto: string) =>
+      cripto.cifrar(
+        user.clinicaId,
+        texto,
+        aadDe('PassaporteResposta', coluna, id, user.psicologoId),
+      );
+    return {
+      id,
+      respondidoEm,
+      comoEstaCifrado: cifrar('comoEstaCifrado', '4'),
+      sonoCifrado: cifrar('sonoCifrado', '3'),
+      apetiteCifrado: cifrar('apetiteCifrado', '2'),
+      trazerCifrado: cifrar('trazerCifrado', `trazer ${n}`),
+      semanaCifrado: cifrar('semanaCifrado', `semana ${n}`),
+    };
+  }
+
+  function montarLista(rows: unknown[], opts: { achaPaciente?: boolean } = {}) {
+    const tx = {
+      paciente: {
+        findFirst: jest.fn(() =>
+          Promise.resolve(
+            opts.achaPaciente === false ? null : { id: pacienteId },
+          ),
+        ),
+      },
+      passaporteResposta: {
+        findMany: jest.fn(() => Promise.resolve(rows)),
+      },
+    };
+    const tenant = {
+      runComoUsuario: jest.fn(
+        (_u: object, fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+      ),
+    };
+    const registrar = jest.fn(() => Promise.resolve());
+    const service = new PassaporteService(
+      tenant as unknown as TenantPrismaService,
+      { registrar },
+      { appUrl: APP_URL },
+      cripto,
+    );
+    return { tx, service, registrar };
+  }
+
+  it('devolve texto puro no formato exato da ficha: notas numericas, respondidoEm ISO, zero chaves Cifrado', async () => {
+    const id = randomUUID();
+    const { service, registrar } = montarLista([
+      linhaCifrada(id, 1, new Date('2026-12-01T10:00:00.000Z')),
+    ]);
+    const r = await service.listar(user, pacienteId);
+    expect(r).toEqual([
+      {
+        id,
+        respondidoEm: '2026-12-01T10:00:00.000Z',
+        comoEsta: 4,
+        sono: 3,
+        apetite: 2,
+        trazer: 'trazer 1',
+        semana: 'semana 1',
+      },
+    ]);
+    expect(Object.keys(r[0]).sort()).toEqual([
+      'apetite',
+      'comoEsta',
+      'id',
+      'respondidoEm',
+      'semana',
+      'sono',
+      'trazer',
+    ]);
+    expect(JSON.stringify(r)).not.toMatch(/Cifrado/);
+    expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it('so respostas do dono no paciente, convite USADO, take 20, mais recente primeiro', async () => {
+    const { tx, service } = montarLista([]);
+    await service.listar(user, pacienteId);
+    expect(tx.passaporteResposta.findMany).toHaveBeenCalledWith({
+      where: {
+        clinicaId: user.clinicaId,
+        psicologoId: user.psicologoId,
+        pacienteId,
+        convite: { estado: 'USADO' },
+      },
+      orderBy: { respondidoEm: 'desc' },
+      take: 20,
+      select: {
+        id: true,
+        respondidoEm: true,
+        comoEstaCifrado: true,
+        sonoCifrado: true,
+        apetiteCifrado: true,
+        trazerCifrado: true,
+        semanaCifrado: true,
+      },
+    });
+  });
+
+  it('mantem a ordem do banco (mais recente primeiro); sem resposta devolve []', async () => {
+    const idNovo = randomUUID();
+    const idVelho = randomUUID();
+    const { service } = montarLista([
+      linhaCifrada(idNovo, 2, new Date('2026-12-08T10:00:00.000Z')),
+      linhaCifrada(idVelho, 1, new Date('2026-12-01T10:00:00.000Z')),
+    ]);
+    const r = await service.listar(user, pacienteId);
+    expect(r.map((x) => x.id)).toEqual([idNovo, idVelho]);
+    const vazio = montarLista([]);
+    await expect(vazio.service.listar(user, pacienteId)).resolves.toEqual([]);
+  });
+
+  it('sem trazar nem semana cifrados devolve string vazia', async () => {
+    const id = randomUUID();
+    const linha = linhaCifrada(id, 1, new Date('2026-12-01T10:00:00.000Z'));
+    const cifrar = (coluna: string) =>
+      cripto.cifrar(
+        user.clinicaId,
+        '',
+        aadDe('PassaporteResposta', coluna, id, user.psicologoId),
+      );
+    linha.trazerCifrado = cifrar('trazerCifrado');
+    linha.semanaCifrado = cifrar('semanaCifrado');
+    const { service } = montarLista([linha]);
+    const r = await service.listar(user, pacienteId);
+    expect(r[0]).toMatchObject({ trazer: '', semana: '' });
+  });
+
+  it('forja de linha: campo cifrado com o AAD de OUTRA resposta nao decifra e o erro fecha a lista', async () => {
+    const idA = randomUUID();
+    const idB = randomUUID();
+    const a = linhaCifrada(idA, 1, new Date('2026-12-01T10:00:00.000Z'));
+    const b = linhaCifrada(idB, 2, new Date('2026-12-02T10:00:00.000Z'));
+    b.trazerCifrado = cripto.cifrar(
+      user.clinicaId,
+      'injetado',
+      aadDe('PassaporteResposta', 'trazerCifrado', idA, user.psicologoId),
+    );
+    const { service } = montarLista([a, b]);
+    await expect(service.listar(user, pacienteId)).rejects.toThrow(
+      'falha ao decifrar',
+    );
+  });
+
+  it('campo cifrado com o AAD de OUTRA coluna tambem fecha a lista', async () => {
+    const id = randomUUID();
+    const linha = linhaCifrada(id, 1, new Date('2026-12-01T10:00:00.000Z'));
+    linha.sonoCifrado = cripto.cifrar(
+      user.clinicaId,
+      '9',
+      aadDe('PassaporteResposta', 'comoEstaCifrado', id, user.psicologoId),
+    );
+    const { service } = montarLista([linha]);
+    await expect(service.listar(user, pacienteId)).rejects.toThrow(
+      'falha ao decifrar',
+    );
+  });
+
+  it('paciente de outro psicologo ou inexistente: 404 sem consultar respostas nem auditar', async () => {
+    const { tx, service, registrar } = montarLista([], {
+      achaPaciente: false,
+    });
+    await expect(service.listar(user, randomUUID())).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    expect(tx.passaporteResposta.findMany).not.toHaveBeenCalled();
+    expect(registrar).not.toHaveBeenCalled();
   });
 });

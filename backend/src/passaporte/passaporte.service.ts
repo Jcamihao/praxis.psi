@@ -9,6 +9,10 @@ import { AuditoriaService } from '../auditoria/auditoria.service';
 import type { UsuarioAutenticado } from '../auth/jwt-auth.guard';
 import { relogio } from '../comum/relogio';
 import {
+  aadDe,
+  CriptografiaService,
+} from '../criptografia/criptografia.service';
+import {
   CONVITE_CONFIG,
   type ConviteConfig,
 } from '../convite-consentimento/convite.config';
@@ -21,6 +25,7 @@ const NAO_ENCONTRADO = 'Paciente nao encontrado';
 const PASSAPORTE_NAO_ENCONTRADO = 'Passaporte nao encontrado';
 const PRAZO_MS = 7 * 24 * 3600 * 1000;
 const CONVITE_MUDOU = 'O convite mudou enquanto voce enviava. Tente de novo.';
+const LISTA_MAX = 20;
 
 // Rotas do PSICOLOGO (autenticado, runComoUsuario, auditoria na mesma transacao). O token existe
 // so em memoria: sai uma vez na resposta do POST e nunca e gravado, logado nem auditado.
@@ -30,6 +35,7 @@ export class PassaporteService {
     private readonly tenant: TenantPrismaService,
     private readonly auditoria: AuditoriaService,
     @Inject(CONVITE_CONFIG) private readonly config: ConviteConfig,
+    private readonly criptografia: CriptografiaService,
   ) {}
 
   async criar(user: UsuarioAutenticado, pacienteId: string) {
@@ -110,6 +116,51 @@ export class PassaporteService {
         id,
       );
       return { id, estado: 'CANCELADO' as const };
+    });
+  }
+
+  // Ficha do psicologo: respostas ja entregues, decifradas linha a linha, mais recentes primeiro
+  // (teto de LISTA_MAX). O AAD e o do gravador publico (PassaporteResposta|coluna|id|psicologoId):
+  // linha ou coluna trocada nao decifra e o erro fecha o pedido (fail closed). Nenhuma coluna
+  // *Cifrado sai daqui. Leitura: sem auditoria, como os outros GETs de ficha.
+  async listar(user: UsuarioAutenticado, pacienteId: string) {
+    const linhas = await this.tenant.runComoUsuario(user, async (tx) => {
+      await this.exigirPaciente(tx, user, pacienteId);
+      return tx.passaporteResposta.findMany({
+        where: {
+          ...this.dono(user),
+          pacienteId,
+          convite: { estado: 'USADO' },
+        },
+        orderBy: { respondidoEm: 'desc' },
+        take: LISTA_MAX,
+        select: {
+          id: true,
+          respondidoEm: true,
+          comoEstaCifrado: true,
+          sonoCifrado: true,
+          apetiteCifrado: true,
+          trazerCifrado: true,
+          semanaCifrado: true,
+        },
+      });
+    });
+    return linhas.map((l) => {
+      const dec = (coluna: string, envelope: string) =>
+        this.criptografia.decifrar(
+          user.clinicaId,
+          envelope,
+          aadDe('PassaporteResposta', coluna, l.id, user.psicologoId),
+        );
+      return {
+        id: l.id,
+        respondidoEm: l.respondidoEm.toISOString(),
+        comoEsta: Number(dec('comoEstaCifrado', l.comoEstaCifrado)),
+        sono: Number(dec('sonoCifrado', l.sonoCifrado)),
+        apetite: Number(dec('apetiteCifrado', l.apetiteCifrado)),
+        trazer: dec('trazerCifrado', l.trazerCifrado),
+        semana: dec('semanaCifrado', l.semanaCifrado),
+      };
     });
   }
 

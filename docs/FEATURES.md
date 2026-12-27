@@ -147,7 +147,7 @@ Pontos para o dono decidir: preços; limite diário de IA de cada plano (cada ge
 
 ## Fase 9 — Features clínicas inspiradas no RecFlow (decisão do dono, 2026-12-21)
 Só as IDEIAS foram aproveitadas, adaptadas à psicologia; nenhum código ou texto do RecFlow foi copiado. Ordem decidida pelo dono ("Passaporte primeiro"). Foco clínico. FORA por decisão: WhatsApp (desligado por enquanto), cobrança do paciente (pacotes e parcelas), medicações/base Anvisa (psicólogo não prescreve). Regra de trabalho: o agente faz só o BACK; o que precisar de tela, rota de front ou botão vai para `docs/PROMPT-TELAS.md` (o dono manda ao Claude Design).
-- [ ] 80. [M] Passaporte do Paciente: triagem pré-sessão preenchida pelo paciente no celular, por link de uso único (reusa o padrão do `convite-consentimento`); o psicólogo lê o resumo na ficha antes da sessão
+- [x] 80. [M] Passaporte do Paciente: triagem pré-sessão preenchida pelo paciente no celular, por link de uso único (reusa o padrão do `convite-consentimento`); o psicólogo lê o resumo na ficha antes da sessão (BACK END feito e verificado em 2026-12-27 na branch `feat/passaporte-paciente`: 5 rotas, link de uso único de 7 dias com só o hash no banco, criptografia por campo, ficha, exportação e anonimização cobertas; contrato exato no bloco 80 de `docs/PROMPT-TELAS.md`; o FRONT é com o Claude Design, não feito por nós)
 - [ ] 81. [M] Retornos a vencer: lista de pacientes sem sessão há N dias ou com faltas, com texto de mensagem pronto para COPIAR (sem WhatsApp)
 - [ ] 82. [M] Ficha de evolução: resumo da última sessão, combinados e pendências à vista
 - [ ] 83. [M] Escalas clínicas (PHQ-9, GAD-7 etc.) com gráfico de evolução (licença de cada escala a conferir antes)

@@ -325,6 +325,7 @@ describe('PacientesService: trilha de auditoria', () => {
 function montarExcluir(opcoes: {
   docs?: string[];
   geracoes?: string[];
+  respostasPass?: string[];
   funcao?: () => Promise<unknown>;
 }) {
   process.env.PRAXIS_MASTER_KEY = '0123456789abcdef'.repeat(4);
@@ -342,6 +343,11 @@ function montarExcluir(opcoes: {
     geracaoIa: {
       findMany: jest.fn(() =>
         Promise.resolve((opcoes.geracoes ?? []).map((id) => ({ id }))),
+      ),
+    },
+    passaporteResposta: {
+      findMany: jest.fn(() =>
+        Promise.resolve((opcoes.respostasPass ?? []).map((id) => ({ id }))),
       ),
     },
     $queryRaw: jest.fn(
@@ -368,6 +374,7 @@ const PID = randomUUID();
 const DOC_A = randomUUID();
 const DOC_B = randomUUID();
 const GER_A = randomUUID();
+const PASSA_A = randomUUID();
 
 describe('PacientesService.excluir', () => {
   it('filtra documentos e geracoes pelo token; 1 transacao', async () => {
@@ -451,6 +458,56 @@ describe('PacientesService.excluir', () => {
         user.clinicaId,
         docs[DOC_A],
         aadDe('Documento', 'conteudoCifrado', DOC_B, psic),
+      ),
+    ).toThrow();
+  });
+
+  it('passaporte (item 80): filtra resposta pelo dono e a funcao irma recebe os 5 tombstones com o AAD de cada linha e coluna', async () => {
+    const { tx, chamadaFuncao, service, cripto } = montarExcluir({
+      docs: [],
+      geracoes: [],
+      respostasPass: [PASSA_A],
+    });
+    await service.excluir(user, PID);
+    expect(tx.passaporteResposta.findMany.mock.calls[0][0].where).toEqual({
+      pacienteId: PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    });
+    // 2a chamada = anonimizar_passaporte(id, {id: {coluna: cifra}}), depois da principal.
+    const [pacienteId, passJson] = chamadaFuncao.mock.calls[1] as [
+      string,
+      string,
+    ];
+    expect(pacienteId).toBe(PID);
+    const pass = JSON.parse(passJson) as Record<string, Record<string, string>>;
+    expect(Object.keys(pass)).toEqual([PASSA_A]);
+    for (const coluna of [
+      'comoEstaCifrado',
+      'sonoCifrado',
+      'apetiteCifrado',
+      'trazerCifrado',
+      'semanaCifrado',
+    ] as const) {
+      expect(
+        cripto.decifrar(
+          user.clinicaId,
+          pass[PASSA_A][coluna],
+          aadDe('PassaporteResposta', coluna, PASSA_A, user.psicologoId),
+        ),
+      ).toBe('Conteudo excluido a pedido (LGPD)');
+    }
+    // Coluna trocada nao decifra (o AAD de cada coluna e proprio).
+    expect(() =>
+      cripto.decifrar(
+        user.clinicaId,
+        pass[PASSA_A].sonoCifrado,
+        aadDe(
+          'PassaporteResposta',
+          'comoEstaCifrado',
+          PASSA_A,
+          user.psicologoId,
+        ),
       ),
     ).toThrow();
   });
@@ -640,6 +697,8 @@ function montarExportar(
     documentos?: object[];
     consentimentos?: object[];
     convites?: object[];
+    convitesPass?: object[];
+    respostasPass?: object[];
   } = {},
 ) {
   const paciente =
@@ -670,6 +729,8 @@ function montarExportar(
     documento: { findMany: filtra(dados.documentos) },
     consentimento: { findMany: filtra(dados.consentimentos) },
     conviteConsentimento: { findMany: filtra(dados.convites) },
+    passaporteConvite: { findMany: filtra(dados.convitesPass) },
+    passaporteResposta: { findMany: filtra(dados.respostasPass) },
   };
   const tenant = {
     runComoUsuario: jest.fn(
@@ -699,6 +760,42 @@ const consentimentoExp = {
   criadoEm: DATA_EXP,
 };
 
+function convitePassExp(id: string, pacienteId = EXP_PID) {
+  return {
+    id,
+    clinicaId: user.clinicaId,
+    psicologoId: user.psicologoId,
+    pacienteId,
+    estado: 'USADO',
+    criadoEm: DATA_EXP,
+    expiraEm: DATA_EXP,
+    usadoEm: DATA_EXP,
+  };
+}
+
+function respostaPassExp(
+  cripto: CriptografiaService,
+  id: string,
+  conviteId: string,
+  pacienteId = EXP_PID,
+) {
+  const cifrar = (coluna: string, valor: string) =>
+    cifrarAad(cripto, valor, 'PassaporteResposta', coluna, id);
+  return {
+    id,
+    clinicaId: user.clinicaId,
+    psicologoId: user.psicologoId,
+    pacienteId,
+    conviteId,
+    comoEstaCifrado: cifrar('comoEstaCifrado', '7'),
+    sonoCifrado: cifrar('sonoCifrado', '3'),
+    apetiteCifrado: cifrar('apetiteCifrado', '9'),
+    trazerCifrado: cifrar('trazerCifrado', 'guardanapo'),
+    semanaCifrado: cifrar('semanaCifrado', 'dormi bem'),
+    respondidoEm: DATA_EXP,
+  };
+}
+
 describe('PacientesService.exportar', () => {
   it('formato versionado: versao 1, geradoEm ISO e so as chaves do contrato', async () => {
     const cripto = criptoDeTeste();
@@ -714,9 +811,11 @@ describe('PacientesService.exportar', () => {
         'aviso',
         'consentimentos',
         'convites',
+        'convitesPassaporte',
         'documentos',
         'geradoEm',
         'paciente',
+        'respostasPassaporte',
         'versao',
       ].sort(),
     );
@@ -937,6 +1036,63 @@ describe('PacientesService.exportar', () => {
     expect(tx.conviteConsentimento.findMany.mock.calls[0][0].where).toEqual(
       dono,
     );
+  });
+
+  it('passaporte (item 80): filtra pelo dono; resposta decifrada (numeros e textos) e convite sem conteudo no arquivo', async () => {
+    const cripto = criptoDeTeste();
+    const conviteId = randomUUID();
+    const respId = randomUUID();
+    const { service, tx } = montarExportar(cripto, {
+      convitesPass: [convitePassExp(conviteId)],
+      respostasPass: [respostaPassExp(cripto, respId, conviteId)],
+    });
+    const r = await service.exportar(user, EXP_PID);
+    const dono = {
+      pacienteId: EXP_PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    };
+    expect(tx.passaporteConvite.findMany.mock.calls[0][0].where).toEqual(dono);
+    expect(tx.passaporteResposta.findMany.mock.calls[0][0].where).toEqual(dono);
+    expect(r.convitesPassaporte).toEqual([
+      {
+        id: conviteId,
+        estado: 'USADO',
+        criadoEm: DATA_EXP,
+        expiraEm: DATA_EXP,
+        usadoEm: DATA_EXP,
+      },
+    ]);
+    expect(r.respostasPassaporte).toEqual([
+      {
+        id: respId,
+        conviteId,
+        respondidoEm: DATA_EXP,
+        comoEsta: 7,
+        sono: 3,
+        apetite: 9,
+        trazer: 'guardanapo',
+        semana: 'dormi bem',
+      },
+    ]);
+  });
+
+  it('resposta do passaporte que nao decifra (coluna trocada): 500, sem auditoria e sem o texto no log', async () => {
+    const cripto = criptoDeTeste();
+    const linha = respostaPassExp(cripto, randomUUID(), randomUUID());
+    // sonoCifrado no lugar de comoEstaCifrado: o AAD (coluna) nao confere mais.
+    const quebrada = { ...linha, comoEstaCifrado: linha.sonoCifrado };
+    const { service, registrar } = montarExportar(cripto, {
+      respostasPass: [quebrada],
+    });
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const erro = await service.exportar(user, EXP_PID).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(InternalServerErrorException);
+    expect(registrar).not.toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('dormi bem');
+    log.mockRestore();
   });
 
   it('mais de 2000 documentos = 413 com mensagem fixa, sem montar nada, sem auditoria', async () => {

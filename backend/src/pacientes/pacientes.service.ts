@@ -8,7 +8,12 @@ import {
   NotFoundException,
   PayloadTooLargeException,
 } from '@nestjs/common';
-import { Prisma, type Documento, type Paciente } from '@prisma/client';
+import {
+  Prisma,
+  type Documento,
+  type Paciente,
+  type PassaporteResposta,
+} from '@prisma/client';
 import type { UsuarioAutenticado } from '../auth/jwt-auth.guard';
 import { AuditoriaService } from '../auditoria/auditoria.service';
 import { ConsentimentoService } from '../consentimento/consentimento.service';
@@ -28,8 +33,16 @@ const TOMBSTONE_NOME = 'Paciente excluido';
 const TOMBSTONE_CONTEUDO = 'Conteudo excluido a pedido (LGPD)';
 // O mapa da geracao e uma LISTA JSON (o executor itera sobre ele).
 const TOMBSTONE_MAPA = '[]';
+// Passaporte (item 80): as cinco colunas cifradas de PassaporteResposta, na mesma ordem da tabela.
+const COLUNAS_PASSAPORTE = [
+  'comoEstaCifrado',
+  'sonoCifrado',
+  'apetiteCifrado',
+  'trazerCifrado',
+  'semanaCifrado',
+] as const;
 // Exportacao (item 26, portabilidade): formato versionado. Teto de 2000 linhas por lista (documentos,
-// consentimentos e convites): acima disso = 413, sem montar o arquivo em memoria.
+// consentimentos, convites e passaportes): acima disso = 413, sem montar o arquivo em memoria.
 export const VERSAO_EXPORTACAO = 1;
 const TETO_EXPORTACAO = 2000;
 const EXPORTACAO_GRANDE =
@@ -179,22 +192,39 @@ export class PacientesService {
         orderBy: { criadoEm: 'asc' },
         take: TETO_EXPORTACAO + 1,
       });
+      // Convite de consentimento e de passaporte saem no arquivo com as MESMAS colunas.
+      const selectConvite = {
+        id: true,
+        estado: true,
+        criadoEm: true,
+        expiraEm: true,
+        usadoEm: true,
+      } as const;
       const convites = await tx.conviteConsentimento.findMany({
         where: dono,
         orderBy: { criadoEm: 'asc' },
         take: TETO_EXPORTACAO + 1,
-        select: {
-          id: true,
-          estado: true,
-          criadoEm: true,
-          expiraEm: true,
-          usadoEm: true,
-        },
+        select: selectConvite,
+      });
+      // Passaporte (item 80): convites sem conteudo (id e datas) e respostas decifradas, iguais
+      // ao tratamento dos documentos. O token/hash do convite NAO entra no arquivo.
+      const convitesPassaporte = await tx.passaporteConvite.findMany({
+        where: dono,
+        orderBy: { criadoEm: 'asc' },
+        take: TETO_EXPORTACAO + 1,
+        select: selectConvite,
+      });
+      const respostasPassaporte = await tx.passaporteResposta.findMany({
+        where: dono,
+        orderBy: { respondidoEm: 'asc' },
+        take: TETO_EXPORTACAO + 1,
       });
       if (
         documentos.length > TETO_EXPORTACAO ||
         consentimentos.length > TETO_EXPORTACAO ||
-        convites.length > TETO_EXPORTACAO
+        convites.length > TETO_EXPORTACAO ||
+        convitesPassaporte.length > TETO_EXPORTACAO ||
+        respostasPassaporte.length > TETO_EXPORTACAO
       ) {
         throw new PayloadTooLargeException(EXPORTACAO_GRANDE);
       }
@@ -234,6 +264,23 @@ export class PacientesService {
           expiraEm: c.expiraEm,
           usadoEm: c.usadoEm,
         })),
+        convitesPassaporte: convitesPassaporte.map((c) => ({
+          id: c.id,
+          estado: c.estado,
+          criadoEm: c.criadoEm,
+          expiraEm: c.expiraEm,
+          usadoEm: c.usadoEm,
+        })),
+        respostasPassaporte: respostasPassaporte.map((r) => ({
+          id: r.id,
+          conviteId: r.conviteId,
+          respondidoEm: r.respondidoEm,
+          comoEsta: Number(this.textoPassaporte(r, 'comoEstaCifrado')),
+          sono: Number(this.textoPassaporte(r, 'sonoCifrado')),
+          apetite: Number(this.textoPassaporte(r, 'apetiteCifrado')),
+          trazer: this.textoPassaporte(r, 'trazerCifrado'),
+          semana: this.textoPassaporte(r, 'semanaCifrado'),
+        })),
         aviso: AVISO_EXPORTACAO,
       };
       // Trilha na MESMA transacao: sem ela, o arquivo nao sai.
@@ -252,6 +299,25 @@ export class PacientesService {
       );
     } catch (e) {
       this.logger.error(`falha ao decifrar documento: ${(e as Error).name}`);
+      throw new InternalServerErrorException();
+    }
+  }
+
+  // Texto de uma coluna da resposta do passaporte para a exportacao. O AAD e o do gravador
+  // publico (PassaporteResposta|coluna|id|psicologoId): linha ou coluna trocada nao decifra e o
+  // erro fecha o pedido (500, nunca arquivo parcial). So a coluna vai para o log, nunca o texto.
+  private textoPassaporte(
+    r: PassaporteResposta,
+    coluna: (typeof COLUNAS_PASSAPORTE)[number],
+  ): string {
+    try {
+      return this.cripto.decifrar(
+        r.clinicaId,
+        r[coluna],
+        aadDe('PassaporteResposta', coluna, r.id, r.psicologoId),
+      );
+    } catch (e) {
+      this.logger.error(`falha ao decifrar passaporte: ${(e as Error).name}`);
       throw new InternalServerErrorException();
     }
   }
@@ -303,6 +369,27 @@ export class PacientesService {
         );
         const [linha] = await tx.$queryRaw<{ excluidoEm: Date }[]>`
           SELECT anonimizar_paciente(${id}, ${nomeT}, ${JSON.stringify(tombDocs)}::jsonb, ${JSON.stringify(tombGer)}::jsonb) AS "excluidoEm"`;
+        // Passaporte (item 80): mesma transacao, logo depois. As cinco colunas cifradas de cada
+        // resposta viram tombstone (AAD proprio por linha E coluna, nunca reaproveitado) e o
+        // convite PENDENTE e cancelado pela funcao.
+        const respostas = await tx.passaporteResposta.findMany({
+          where: { pacienteId: id, ...dono },
+          select: { id: true },
+        });
+        const tombPass: Record<string, Record<string, string>> = {};
+        for (const r of respostas) {
+          const t: Record<string, string> = {};
+          for (const coluna of COLUNAS_PASSAPORTE) {
+            t[coluna] = this.cripto.cifrar(
+              user.clinicaId,
+              TOMBSTONE_CONTEUDO,
+              aadDe('PassaporteResposta', coluna, r.id, user.psicologoId),
+            );
+          }
+          tombPass[r.id] = t;
+        }
+        // O retorno void nao e legivel pelo Prisma: a subconsulta devolve 1 e so.
+        await tx.$queryRaw`SELECT 1 FROM (SELECT anonimizar_passaporte(${id}, ${JSON.stringify(tombPass)}::jsonb)) AS t`;
         // Trilha na MESMA transacao: se ela falhar, a exclusao inteira desfaz.
         await this.auditoria.registrar(tx, user, 'EXCLUIU', 'Paciente', id);
         return linha.excluidoEm;

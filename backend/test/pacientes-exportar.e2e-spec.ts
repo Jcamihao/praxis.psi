@@ -406,6 +406,109 @@ describe('GET /pacientes/:id/exportar: lacunas do contrato', () => {
   });
 });
 
+// Passaporte do Paciente (item 80): o arquivo precisa sair com os convites e as respostas
+// decifradas, sem token nem hash. Mesmo tratamento dos documentos.
+describe('GET /pacientes/:id/exportar: passaporte (item 80)', () => {
+  const TRAZER = 'TEXTO-EXPORTA-TRAZER-ORIGINAL';
+  const SEMANA = 'TEXTO-EXPORTA-SEMANA-ORIGINAL';
+
+  async function novoPassaporte(u: Usuario, pid: string) {
+    const r = await com(
+      u.token,
+      http().post(`/pacientes/${pid}/passaportes`),
+    ).expect(201);
+    const { id, link } = corpo<{ id: string; link: string }>(r);
+    return { id, token: link.slice(link.lastIndexOf('/') + 1) };
+  }
+
+  // Passaporte respondido pelo fluxo publico (convite vira USADO) + um convite PENDENTE.
+  async function pacienteComPassaporte(u: Usuario) {
+    const pid = await criarPaciente(u);
+    const p = await novoPassaporte(u, pid);
+    await http()
+      .post(`/publico/passaporte/${p.token}`)
+      .send({
+        comoEsta: 7,
+        sono: 3,
+        apetite: 9,
+        trazer: TRAZER,
+        semana: SEMANA,
+      })
+      .expect(201);
+    const pendente = await novoPassaporte(u, pid);
+    return { pid, respondido: p, pendente };
+  }
+
+  type Exportado = {
+    convitesPassaporte: {
+      id: string;
+      estado: string;
+      criadoEm: string;
+      expiraEm: string;
+      usadoEm: string | null;
+    }[];
+    respostasPassaporte: {
+      id: string;
+      conviteId: string;
+      respondidoEm: string;
+      comoEsta: number;
+      sono: number;
+      apetite: number;
+      trazer: string;
+      semana: string;
+    }[];
+  };
+
+  it('respostas decifradas e convites sem conteudo no arquivo; sem token nem hash', async () => {
+    const dono = await novaClinica(email('passa'));
+    const p = await pacienteComPassaporte(dono);
+    const r = await exportar(dono, p.pid).expect(200);
+    const d = corpo<Exportado>(r);
+
+    expect(d.respostasPassaporte).toHaveLength(1);
+    const resp = d.respostasPassaporte[0];
+    expect(resp.conviteId).toBe(p.respondido.id);
+    expect(resp).toMatchObject({
+      comoEsta: 7,
+      sono: 3,
+      apetite: 9,
+      trazer: TRAZER,
+      semana: SEMANA,
+    });
+    expect(new Date(resp.respondidoEm).toISOString()).toBe(resp.respondidoEm);
+
+    expect(d.convitesPassaporte).toHaveLength(2);
+    const porId = new Map(d.convitesPassaporte.map((x) => [x.id, x]));
+    expect(porId.get(p.respondido.id)).toMatchObject({ estado: 'USADO' });
+    expect(porId.get(p.respondido.id)!.usadoEm).not.toBeNull();
+    const pendente = porId.get(p.pendente.id)!;
+    expect(pendente.estado).toBe('PENDENTE');
+    expect(pendente.usadoEm).toBeNull();
+    expect(new Date(pendente.expiraEm).toISOString()).toBe(pendente.expiraEm);
+
+    // O token cru do convite NUNCA sai no arquivo (mesma regra do convite de consentimento).
+    expect(r.text).not.toContain(p.respondido.token);
+    expect(r.text).not.toContain(p.pendente.token);
+    expect(r.text).not.toMatch(/token|hash|Cifrado/i);
+  });
+
+  it('passaportes de OUTRO paciente do mesmo psicologo ficam fora do arquivo', async () => {
+    const dono = await novaClinica(email('passaviz'));
+    const p = await pacienteComPassaporte(dono);
+    const outro = await pacienteComPassaporte(dono);
+    const d = corpo<Exportado>(await exportar(dono, p.pid).expect(200));
+    expect(d.respostasPassaporte).toHaveLength(1);
+    expect(d.convitesPassaporte.map((x) => x.id).sort()).toEqual(
+      [p.respondido.id, p.pendente.id].sort(),
+    );
+    const doOutro = corpo<Exportado>(
+      await exportar(dono, outro.pid).expect(200),
+    );
+    expect(doOutro.respostasPassaporte[0].conviteId).toBe(outro.respondido.id);
+    expect(doOutro.respostasPassaporte[0].trazer).toBe(TRAZER);
+  });
+});
+
 describe('GET /pacientes/:id/exportar: limite por psicologo', () => {
   it('10 por hora por psicologo: a 11a = 429 com Retry-After; a leitura normal do paciente segue 200', async () => {
     const dono = await novaClinica(email('limite'));

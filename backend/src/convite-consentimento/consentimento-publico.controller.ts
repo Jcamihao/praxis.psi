@@ -1,34 +1,18 @@
 import {
   Body,
-  CanActivate,
   Controller,
-  ExecutionContext,
   Get,
   HttpCode,
-  Injectable,
   Param,
   Post,
   UseGuards,
 } from '@nestjs/common';
-import type { Response } from 'express';
 import { Publico } from '../auth/jwt-auth.guard';
+import { CabecalhosPrivadosGuard } from '../comum/cabecalhos-privados.guard';
 import { LimiteConsentimentoPublico } from '../limite-tentativas/limite-tentativas.guard';
 import { AceitarTermoDto } from './convite-consentimento.dto';
 import { ConsentimentoPublicoService } from './consentimento-publico.service';
 import { TokenPipe } from './convite.token';
-
-// Toda resposta destas rotas (sucesso, 404, 400, 429) sai sem cache e sem Referer: o token esta na
-// URL e a pagina mostra o termo. E guard (nao @Header) para valer tambem nas respostas de erro;
-// roda antes do throttler de rota, entao o 429 tambem leva os cabecalhos.
-@Injectable()
-class CabecalhosPrivadosGuard implements CanActivate {
-  canActivate(ctx: ExecutionContext): boolean {
-    const res = ctx.switchToHttp().getResponse<Response>();
-    res.setHeader('Cache-Control', 'no-store');
-    res.setHeader('Referrer-Policy', 'no-referrer');
-    return true;
-  }
-}
 
 // SEM JWT (@Publico). Throttler proprio por IP (/64 no IPv6).
 @Publico()

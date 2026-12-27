@@ -29,8 +29,15 @@ Para cada feature: status do back, rotas disponíveis (método, caminho, corpo, 
 ---
 
 ## 80. Passaporte do Paciente
-**Status do back:** NÃO feito. Contrato de rotas ainda não definido (será preenchido aqui quando o spec fechar).
-**Telas previstas (rascunho de intenção, sujeito ao contrato):**
-1. Paciente (pública, celular, sem login): formulário de triagem pré-sessão aberto por link de uso único. Estados: link válido, link expirado ou já usado, enviado com sucesso.
-2. Psicólogo (app): botão "Enviar passaporte" na ficha do paciente (gera o link para copiar) e cartão "Resumo pré-sessão" na ficha, com o que o paciente respondeu e a data.
-**Não mostrar:** o link completo em listas ou logs; respostas fora da ficha do paciente certo.
+**Status do back:** FEITO na branch `feat/passaporte-paciente` (merge na `develop` a caminho). Contrato abaixo foi conferido no código (`backend/src/passaporte/`) e exercitado com curl real; nada aqui é presumido.
+**Rotas (prefixo direto, sem /api):**
+1. `POST /pacientes/:pacienteId/passaportes` (Bearer; senha provisória = 403). Sem corpo. → `201 {id, link, expiraEm}`. O `link` (`https://<PRAXIS_APP_URL>/passaporte/<token>`) só aparece NESTA resposta, uma vez: o banco guarda só o hash. Convite dura 7 dias. Convite PENDENTE anterior vira `CANCELADO` sozinho ao criar outro. Erros: `404 "Paciente nao encontrado"` (inexistente, de outro psicólogo ou excluído — sempre o MESMO corpo), `400` para `pacienteId` sem UUID, `409 "O convite mudou enquanto voce enviava. Tente de novo."` (corrida: o paciente respondeu no meio).
+2. `POST /pacientes/:pacienteId/passaportes/:id/cancelar` (Bearer). Sem corpo → `200 {id, estado:"CANCELADO"}`. Só convite PENDENTE cancela: inexistente, alheio ou já usado/cancelado = `404 "Passaporte nao encontrado"`.
+3. `GET /pacientes/:pacienteId/passaportes` (Bearer) → `200 [{id, respondidoEm, comoEsta, sono, apetite, trazer, semana}]` decifrado, mais recente primeiro, no máximo 20. Só respostas já entregues (convite USADO): sem convite, PENDENTE ou CANCELADO = `200 []`. `trazer`/`semana` chegam como string vazia quando o paciente não escreveu. Erros iguais aos da rota 1.
+4. `GET /publico/passaporte/:token` (SEM login, celular primeiro) → `200 {clinica, psicologo, expiraEm}` (nome da clínica, nome do psicólogo e prazo — nunca dados do paciente). Token desconhecido, expirado, cancelado ou já usado = sempre o MESMO `404 {message:"Link invalido ou expirado"}`. Com muitos acessos do mesmo IP: `429` (estado "muita demanda").
+5. `POST /publico/passaporte/:token` (SEM login) → corpo `{comoEsta, sono, apetite, trazer?, semana?}`: as três notas são inteiros obrigatórios de 0 a 10; os textos são opcionais até 2000 caracteres. → `201 {ok:true}`. Corpo inválido = `400` (a mensagem nunca ecoa o que o paciente digitou). Link que não vale = o mesmo `404` da rota 4 — inclusive no segundo envio: link é de uso único.
+**Telas:**
+1. Paciente (pública, celular, sem login): formulário de triagem pré-sessão aberto por link de uso único. Estados: carregando; link válido (mostra clínica, psicólogo e prazo `expiraEm`); expirado/já usado/inválido (a frase única "Link invalido ou expirado", sem distinguir o motivo); enviado com sucesso (fim — sem editar); 429 "muita demanda, tente de novo".
+2. Psicólogo (app): botão "Enviar passaporte" na ficha do paciente (gera o link para copiar UMA vez, com o prazo visível), cancelamento do convite PENDENTE, e cartão "Resumo pré-sessão" na ficha com as respostas decifradas (notas 0–10, textos, data), mais recente primeiro, teto de 20 — estado vazio discreto enquanto ninguém respondeu.
+**Regras de acesso:** rotas 1–3 só para usuário autenticado da clínica dona (PSICOLOGO ou ADMIN do paciente); rotas 4–5 sem sessão alguma.
+**Não mostrar:** o link completo (ou o token) em listas, histórico, logs ou storage do navegador — só na resposta do POST que o criou, para copiar; respostas fora da ficha do paciente certo; nenhuma variação de mensagem para link morto (é sempre a mesma 404, de propósito).

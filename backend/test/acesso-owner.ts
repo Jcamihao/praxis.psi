@@ -85,6 +85,10 @@ export async function apagarClinicas(ids: string[]) {
           // Convite de consentimento (item 22): Consentimento aponta para ele (FK RESTRICT), entao
           // sai depois do Consentimento e antes de Paciente.
           await tx.conviteConsentimento.deleteMany({ where: { psicologoId } });
+          // Passaporte do Paciente (item 80): resposta aponta para convite (FK RESTRICT) e as duas
+          // para Paciente. O delete de PassaporteResposta exige o desvio da flag (ja ligada acima).
+          await tx.passaporteResposta.deleteMany({ where: { psicologoId } });
+          await tx.passaporteConvite.deleteMany({ where: { psicologoId } });
           // Documento (filha de Paciente, sem DELETE para o app): so o dono apaga, sob a policy. Aprovado
           // so sai com o desvio acima (trigger documento_imutavel).
           // GeracaoIa (pedido de IA) aponta para Documento (FK RESTRICT): sai antes.

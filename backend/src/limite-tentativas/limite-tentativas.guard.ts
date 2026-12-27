@@ -54,5 +54,7 @@ export const LimiteExportar = () => limite('exportar');
 export const LimiteTransferir = () => limite('transferir');
 // Rotas publicas do termo (sem JWT): tracker padrao = IP (/64).
 export const LimiteConsentimentoPublico = () => limite('consentimento-publico');
+// Rotas publicas do Passaporte do Paciente (sem JWT): tracker padrao = IP (/64).
+export const LimitePassaportePublico = () => limite('passaporte-publico');
 // Renovacao da sessao (item 46): sem JWT, tracker padrao = IP (/64).
 export const LimiteRenovar = () => limite('renovar');

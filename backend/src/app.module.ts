@@ -10,6 +10,7 @@ import { GeracaoIaModule } from './geracao-ia/geracao-ia.module';
 import { IaModule } from './ia/ia.module';
 import { LimiteTentativasModule } from './limite-tentativas/limite-tentativas.module';
 import { PacientesModule } from './pacientes/pacientes.module';
+import { PassaporteModule } from './passaporte/passaporte.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { SaudeController } from './saude/saude.controller';
 import { TransferenciasModule } from './transferencias/transferencias.module';
@@ -25,6 +26,7 @@ import { AgendaGoogleModule } from './agenda-google/agenda-google.module';
     EquipeModule,
     ConsentimentoModule,
     ConviteConsentimentoModule,
+    PassaporteModule,
     PacientesModule,
     DocumentosModule,
     IaModule,

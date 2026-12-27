@@ -34,6 +34,8 @@ const EMAIL_PAC = 'maria.exclusao@exemplo.com';
 const NASC = '1990-05-17';
 const CLINICO_RASCUNHO = 'TEXTO-CLINICO-RASCUNHO-ORIGINAL';
 const CLINICO_APROVADO = 'TEXTO-CLINICO-APROVADO-ORIGINAL';
+const PASSA_TRAZER = 'TEXTO-PASSAPORTE-TRAZER-ORIGINAL';
+const PASSA_SEMANA = 'TEXTO-PASSAPORTE-SEMANA-ORIGINAL';
 const TOMB_NOME = 'Paciente excluido';
 const TOMB_CONTEUDO = 'Conteudo excluido a pedido (LGPD)';
 // Nada disto pode sobrar em nenhuma coluna decifrada depois da exclusao.
@@ -44,6 +46,8 @@ const PROIBIDOS = [
   EMAIL_PAC,
   CLINICO_RASCUNHO,
   CLINICO_APROVADO,
+  PASSA_TRAZER,
+  PASSA_SEMANA,
 ];
 
 type Usuario = { clinicaId: string; psicologoId: string; token: string };
@@ -126,6 +130,15 @@ const lerTudo = (u: Usuario, pid?: string) =>
       convites: await tx.conviteConsentimento.findMany({
         where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
       }),
+      passaportes: await tx.passaporteConvite.findMany({
+        where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
+      }),
+      respostasPass: await tx.passaporteResposta.findMany({
+        where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
+      }),
+      consentimentos: await tx.consentimento.findMany({
+        where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
+      }),
       exclusoes: await tx.auditoria.findMany({
         where: { psicologoId: u.psicologoId, acao: 'EXCLUIU' },
       }),
@@ -160,6 +173,17 @@ function decifrarTudo(u: Usuario, t: Linhas): string[] {
       d(g.textoCifrado, aadGeracao('textoCifrado', g.id, u.psicologoId));
     if (g.mapaCifrado)
       d(g.mapaCifrado, aadGeracao('mapaCifrado', g.id, u.psicologoId));
+  }
+  for (const r of t.respostasPass) {
+    for (const c of [
+      'comoEstaCifrado',
+      'sonoCifrado',
+      'apetiteCifrado',
+      'trazerCifrado',
+      'semanaCifrado',
+    ] as const) {
+      d(r[c], aadDe('PassaporteResposta', c, r.id, u.psicologoId));
+    }
   }
   return claros;
 }
@@ -639,6 +663,86 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     const claros = decifrarTudo(dono, t).join('\n');
     for (const proibido of PROIBIDOS) expect(claros).not.toContain(proibido);
     expect(claros).not.toContain('melhora do sono');
+  });
+
+  // Passaporte do Paciente (item 80): o conteudo cifrado das respostas vira tombstone (o texto
+  // original para de existir) e o convite PENDENTE e cancelado, igual ao convite de consentimento.
+  // A trilha de consentimento e a exclusao seguem intactas.
+  it('passaporte: respostas viram tombstone, convite pendente vira CANCELADO e a trilha segue intacta', async () => {
+    const dono = await novaClinica(email('passa-exc'));
+    const pid = corpo<{ id: string }>(
+      await com(dono.token, http().post('/pacientes'))
+        .send({ nome: NOME, nascimento: NASC, telefone: TEL, email: EMAIL_PAC })
+        .expect(201),
+    ).id;
+    await com(dono.token, http().post(`/pacientes/${pid}/consentimento`))
+      .send({ evento: 'CONCEDIDO' })
+      .expect(201);
+
+    const criado = corpo<{ id: string; link: string }>(
+      await com(
+        dono.token,
+        http().post(`/pacientes/${pid}/passaportes`),
+      ).expect(201),
+    );
+    const token = criado.link.slice(criado.link.lastIndexOf('/') + 1);
+    await http()
+      .post(`/publico/passaporte/${token}`)
+      .send({
+        comoEsta: 7,
+        sono: 3,
+        apetite: 9,
+        trazer: PASSA_TRAZER,
+        semana: PASSA_SEMANA,
+      })
+      .expect(201);
+    const pendente = corpo<{ id: string }>(
+      await com(
+        dono.token,
+        http().post(`/pacientes/${pid}/passaportes`),
+      ).expect(201),
+    ).id;
+
+    await excluir(dono, pid).expect(200);
+    const t = await lerTudo(dono, pid);
+
+    // Resposta: mesma linha, mesmas datas, os 5 cifrados trocados por tombstone valido.
+    expect(t.respostasPass).toHaveLength(1);
+    const resp = t.respostasPass[0];
+    expect(resp.conviteId).toBe(criado.id);
+    expect(resp.respondidoEm).toBeInstanceOf(Date);
+    for (const c of [
+      'comoEstaCifrado',
+      'sonoCifrado',
+      'apetiteCifrado',
+      'trazerCifrado',
+      'semanaCifrado',
+    ] as const) {
+      expect(
+        cripto.decifrar(
+          dono.clinicaId,
+          resp[c],
+          aadDe('PassaporteResposta', c, resp.id, dono.psicologoId),
+        ),
+      ).toBe(TOMB_CONTEUDO);
+    }
+
+    // Convite que estava PENDENTE: CANCELADO com usadoEm (mesmo criterio do convite de consentimento).
+    const conv = t.passaportes.find((x) => x.id === pendente)!;
+    expect(conv.estado).toBe('CANCELADO');
+    expect(conv.usadoEm).toBeInstanceOf(Date);
+    // O respondido segue USADO (estado final imutavel).
+    expect(t.passaportes.find((x) => x.id === criado.id)!.estado).toBe('USADO');
+
+    // Nenhum texto original sobra em nenhuma coluna decifrada (varredura dos PROIBIDOS).
+    const claros = decifrarTudo(dono, t).join('\n');
+    for (const proibido of PROIBIDOS) {
+      expect(claros).not.toContain(proibido);
+    }
+
+    // Trilha de consentimento intacta: o CONCEDIDO continua la e a exclusao audita 1 vez.
+    expect(t.consentimentos.length).toBeGreaterThan(0);
+    expect(t.exclusoes).toHaveLength(1);
   });
 
   it('falha no meio (auditoria cai depois da funcao): 500 e TUDO intacto', async () => {

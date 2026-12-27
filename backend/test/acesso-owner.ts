@@ -97,6 +97,9 @@ export async function apagarClinicas(ids: string[]) {
           // tabelas nao tem DELETE para o app e usam FKs RESTRICT.
           await tx.compromisso.deleteMany({ where: { psicologoId } });
           await tx.integracaoGoogle.deleteMany({ where: { psicologoId } });
+          // SessaoManual (item 81): filha de Paciente (FK RESTRICT). O DELETE e do proprio
+          // psicologo para o app; para o dono, so sob a policy dono_delete (flag ja ligada).
+          await tx.sessaoManual.deleteMany({ where: { psicologoId } });
           await tx.documento.deleteMany({ where: { psicologoId } });
           await tx.paciente.deleteMany({ where: { psicologoId } });
           // Sessao (item 46): FK RESTRICT para Psicologo, sem DELETE para o app.

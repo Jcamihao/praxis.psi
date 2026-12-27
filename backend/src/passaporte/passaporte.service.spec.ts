@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
 import { relogio } from '../comum/relogio';
 import {
   aadDe,
@@ -355,7 +355,7 @@ describe('PassaporteService.listar', () => {
     await expect(vazio.service.listar(user, pacienteId)).resolves.toEqual([]);
   });
 
-  it('sem trazar nem semana cifrados devolve string vazia', async () => {
+  it('sem trazer nem semana cifrados devolve string vazia', async () => {
     const id = randomUUID();
     const linha = linhaCifrada(id, 1, new Date('2026-12-01T10:00:00.000Z'));
     const cifrar = (coluna: string) =>
@@ -382,9 +382,18 @@ describe('PassaporteService.listar', () => {
       aadDe('PassaporteResposta', 'trazerCifrado', idA, user.psicologoId),
     );
     const { service } = montarLista([a, b]);
+    const log = jest
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
     await expect(service.listar(user, pacienteId)).rejects.toThrow(
       'falha ao decifrar',
     );
+    // O log traz o id da resposta e a clinica (paracaça do incidente) e NUNCA o conteudo.
+    const logado = JSON.stringify(log.mock.calls);
+    expect(logado).toContain(idB);
+    expect(logado).toContain(user.clinicaId);
+    expect(logado).not.toContain('injetado');
+    log.mockRestore();
   });
 
   it('campo cifrado com o AAD de OUTRA coluna tambem fecha a lista', async () => {

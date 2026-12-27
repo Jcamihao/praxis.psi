@@ -2,6 +2,7 @@ import {
   ConflictException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
@@ -31,6 +32,8 @@ const LISTA_MAX = 20;
 // so em memoria: sai uma vez na resposta do POST e nunca e gravado, logado nem auditado.
 @Injectable()
 export class PassaporteService {
+  private readonly logger = new Logger(PassaporteService.name);
+
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly auditoria: AuditoriaService,
@@ -146,12 +149,22 @@ export class PassaporteService {
       });
     });
     return linhas.map((l) => {
-      const dec = (coluna: string, envelope: string) =>
-        this.criptografia.decifrar(
-          user.clinicaId,
-          envelope,
-          aadDe('PassaporteResposta', coluna, l.id, user.psicologoId),
-        );
+      // Linha ou coluna trocada nao decifra: registra so o id da resposta e a clinica (nunca o
+      // conteudo) e rethrowsa — o erro fecha a lista igual (fail closed).
+      const dec = (coluna: string, envelope: string) => {
+        try {
+          return this.criptografia.decifrar(
+            user.clinicaId,
+            envelope,
+            aadDe('PassaporteResposta', coluna, l.id, user.psicologoId),
+          );
+        } catch (e) {
+          this.logger.warn(
+            `falha ao decifrar resposta ${l.id} da clinica ${user.clinicaId}: ${(e as Error).name}`,
+          );
+          throw e;
+        }
+      };
       return {
         id: l.id,
         respondidoEm: l.respondidoEm.toISOString(),

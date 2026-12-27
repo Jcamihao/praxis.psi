@@ -855,6 +855,7 @@ describe('PacientesService.exportar', () => {
       ].sort(),
     );
     expect(r.aviso.length).toBeGreaterThan(20);
+    expect(r.aviso).toContain('passaporte');
   });
 
   it('decifra paciente e documentos com o AAD da propria linha', async () => {
@@ -1092,6 +1093,30 @@ describe('PacientesService.exportar', () => {
     expect(erro).toBeInstanceOf(InternalServerErrorException);
     expect(registrar).not.toHaveBeenCalled();
     expect(JSON.stringify(log.mock.calls)).not.toContain('dormi bem');
+    log.mockRestore();
+  });
+
+  it('nota do passaporte que decifra mas nao e numero: mesmo 500 generico, nunca NaN no arquivo', async () => {
+    const cripto = criptoDeTeste();
+    const linha = respostaPassExp(cripto, randomUUID(), randomUUID());
+    // Linha corrompida: decifra limpo (AAD ok), mas o texto nao e numero.
+    linha.comoEstaCifrado = cifrarAad(
+      cripto,
+      'sete',
+      'PassaporteResposta',
+      'comoEstaCifrado',
+      linha.id,
+    );
+    const { service, registrar } = montarExportar(cripto, {
+      respostasPass: [linha],
+    });
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const erro = await service.exportar(user, EXP_PID).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(InternalServerErrorException);
+    expect(registrar).not.toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('sete');
     log.mockRestore();
   });
 

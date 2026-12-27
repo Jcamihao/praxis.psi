@@ -49,7 +49,7 @@ const EXPORTACAO_GRANDE =
   'Paciente com historico grande demais para exportar de uma vez';
 // Texto fixo: o arquivo sai com dado clinico em claro. Sem palavras de segredo (o e2e confere).
 const AVISO_EXPORTACAO =
-  'Este arquivo contem dado clinico em claro. Guarde com seguranca e nao o envie por canal sem protecao.';
+  'Este arquivo contem dado clinico em claro, incluidas as respostas do passaporte do paciente. Guarde com seguranca e nao o envie por canal sem protecao.';
 // SQLSTATE e codigo da funcao: P0002 = no_data_found; 22023 = tombstone faltando (corrida).
 const SQL_NAO_ENCONTRADO = 'P0002';
 const SQL_TOMBSTONE_AUSENTE = '22023';
@@ -275,9 +275,9 @@ export class PacientesService {
           id: r.id,
           conviteId: r.conviteId,
           respondidoEm: r.respondidoEm,
-          comoEsta: Number(this.textoPassaporte(r, 'comoEstaCifrado')),
-          sono: Number(this.textoPassaporte(r, 'sonoCifrado')),
-          apetite: Number(this.textoPassaporte(r, 'apetiteCifrado')),
+          comoEsta: this.notaPassaporte(r, 'comoEstaCifrado'),
+          sono: this.notaPassaporte(r, 'sonoCifrado'),
+          apetite: this.notaPassaporte(r, 'apetiteCifrado'),
           trazer: this.textoPassaporte(r, 'trazerCifrado'),
           semana: this.textoPassaporte(r, 'semanaCifrado'),
         })),
@@ -320,6 +320,21 @@ export class PacientesService {
       this.logger.error(`falha ao decifrar passaporte: ${(e as Error).name}`);
       throw new InternalServerErrorException();
     }
+  }
+
+  // Nota numerica da resposta do passaporte. O texto decifrou mas nao e numero finito (linha
+  // corrompida) = o MESMO 500 generico da falha de decifragem: nunca NaN nem null no arquivo.
+  // So o problema vai para o log, nunca o conteudo.
+  private notaPassaporte(
+    r: PassaporteResposta,
+    coluna: (typeof COLUNAS_PASSAPORTE)[number],
+  ): number {
+    const nota = Number(this.textoPassaporte(r, coluna));
+    if (!Number.isFinite(nota)) {
+      this.logger.error('falha ao decifrar passaporte: nota nao numerica');
+      throw new InternalServerErrorException();
+    }
+    return nota;
   }
 
   // Exclusao por ANONIMIZACAO (LGPD, item 26). Tudo numa transacao: a funcao SQL troca o

@@ -950,6 +950,18 @@ describe('GET /pacientes/:pacienteId/passaportes (ficha)', () => {
     expect(bruto).not.toContain(c.token);
   });
 
+  it('resposta sem trazer nem semana: GET devolve as duas como string vazia', async () => {
+    const u = await novoUsuario();
+    const p = await novoPaciente(u);
+    const c = await novoPassaporte(u, p);
+    await abrirPassaporte(c.token).expect(200);
+    await responderPassaporte(c.token, CORPO_PUBLICO).expect(201);
+    const res = await listarPassaportes(u, p).expect(200);
+    expect(res.body).toHaveLength(1);
+    const [r] = res.body as Record<string, unknown>[];
+    expect(r).toMatchObject({ trazer: '', semana: '' });
+  });
+
   it('forasteiro e ADMIN da MESMA clinica recebem o MESMO 404 do paciente inexistente; senha provisoria 403; sem token 401; sem uuid 400', async () => {
     const admin = await novoUsuario();
     const email = `colega-lista-${sufixo}-${++n}@teste.local`;
@@ -1015,8 +1027,19 @@ describe('GET /pacientes/:pacienteId/passaportes (ficha)', () => {
     expect(linhas.map((l) => l.trazer)).toEqual(
       Array.from({ length: 20 }, (_, k) => `resposta ${20 - k}`),
     );
-    expect(linhas.map((l) => l.id)).not.toContain(pendente.id);
-    expect(linhas.map((l) => l.id)).not.toContain(cancelado.id);
+    // PENDENTE e CANCELADO ficam FORA porque nunca tem resposta: a policy RESTRICTIVE de
+    // INSERT so deixa nascer resposta com o convite ja USADO, e o trigger barra sair de
+    // estado final ate para o dono (sem desvio por flag) — resposta de convite fora de USADO
+    // e impossivel no banco, entao a API nao consegue exercitar o filtro `convite.estado =
+    // USADO` do service (cintura extra). O que da para conferir na fonte: nenhuma resposta
+    // do banco aponta para os convites sem resposta, e o que a lista mostra existe no banco.
+    const respostas = await respostasNoBanco(u);
+    expect(respostas).toHaveLength(21);
+    const convitesComResposta = respostas.map((r) => r.conviteId);
+    expect(convitesComResposta).not.toContain(pendente.id);
+    expect(convitesComResposta).not.toContain(cancelado.id);
+    const idsNoBanco = respostas.map((r) => r.id);
+    for (const l of linhas) expect(idsNoBanco).toContain(l.id);
     const ts = linhas.map((l) => Date.parse(l.respondidoEm));
     for (let i = 1; i < ts.length; i++) expect(ts[i]).toBeLessThan(ts[i - 1]);
   });

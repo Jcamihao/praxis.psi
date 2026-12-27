@@ -662,7 +662,7 @@ describe('PassaporteResposta: trigger barra UPDATE/DELETE (inclusive dono)', () 
     await expect(
       tenant.runComoUsuario(psiA, async (tx) => {
         await tx.$executeRawUnsafe(
-          `SELECT set_config('app.limpeza_de_teste', 'on', true)`,
+          `SELECT set_config('app.limpeza_de_teste', '1', true)`,
         );
         await tx.$executeRawUnsafe(`DELETE FROM "PassaporteResposta"`);
       }),
@@ -691,7 +691,7 @@ describe('PassaporteResposta: trigger barra UPDATE/DELETE (inclusive dono)', () 
     await expect(
       sqlDonoComFlag(
         psiA,
-        'on',
+        '1',
         `UPDATE "PassaporteResposta" SET "sonoCifrado" = 'x' WHERE id = '${respostaId}'`,
       ),
     ).rejects.toThrow(/PassaporteResposta e imutavel \(UPDATE barrado\)/);
@@ -700,7 +700,7 @@ describe('PassaporteResposta: trigger barra UPDATE/DELETE (inclusive dono)', () 
       A,
       async (tx) => {
         await tx.$executeRawUnsafe(
-          `SELECT set_config('app.limpeza_de_teste', 'on', true)`,
+          `SELECT set_config('app.limpeza_de_teste', '1', true)`,
         );
         return tx.passaporteResposta.deleteMany({
           where: { id: respostaId },
@@ -723,7 +723,7 @@ describe('PassaporteResposta: trigger barra UPDATE/DELETE (inclusive dono)', () 
         A,
         async (tx) => {
           await tx.$executeRawUnsafe(
-            `SELECT set_config('app.limpeza_de_teste', 'on', true)`,
+            `SELECT set_config('app.limpeza_de_teste', '1', true)`,
           );
           return tx.passaporteResposta.create({
             data: {
@@ -754,7 +754,7 @@ describe('PassaporteConvite: policies do dono (praxis_owner)', () => {
     );
   });
 
-  it('dono so insere convite com app.limpeza_de_teste = on; com a flag insere linha ja vencida', async () => {
+  it('dono so insere convite com app.limpeza_de_teste = 1; com a flag insere linha ja vencida', async () => {
     const p = await novoPaciente(psiA);
     const dados = () => ({
       clinicaId: psiA.clinicaId,
@@ -770,7 +770,7 @@ describe('PassaporteConvite: policies do dono (praxis_owner)', () => {
 
     const criado = await comoOwner(A, async (tx) => {
       await tx.$executeRawUnsafe(
-        `SELECT set_config('app.limpeza_de_teste', 'on', true)`,
+        `SELECT set_config('app.limpeza_de_teste', '1', true)`,
       );
       return tx.passaporteConvite.create({ data: dados() });
     });

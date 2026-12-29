@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   Param,
   ParseUUIDPipe,
@@ -45,7 +46,8 @@ export class SessoesManuaisController {
   }
 }
 
-// 200 {retornoDias} (7-365). GET /eu passa a devolver o campo na Task 3.
+// 200 {retornoDias} (7-365). O GET /eu do auth.controller NAO expoe o campo: a lista abaixo
+// devolve o prazo junto dos itens (decisao registrada no plano — nao ha rota nova em /eu).
 @Controller('eu')
 export class RetornosEuController {
   constructor(private readonly retornos: RetornosService) {}
@@ -56,5 +58,18 @@ export class RetornosEuController {
     @Body() dto: AjustarRetornoDiasDto,
   ) {
     return this.retornos.ajustarPrazo(user, dto.retornoDias);
+  }
+}
+
+// 200 { retornoDias, itens: [{pacienteId, nome, ultimaSessaoEm|null, diasSemSessao|null,
+// faltas30d, motivo, mensagemPronta}] } — o shape exato do contrato; sem auditoria (leitura
+// simples, spec 7). Nomes ja saem decifrados no service, so dos itens (max 200).
+@Controller('retornos-a-vencer')
+export class RetornosListaController {
+  constructor(private readonly retornos: RetornosService) {}
+
+  @Get()
+  listar(@UsuarioAtual() user: UsuarioAutenticado) {
+    return this.retornos.listar(user);
   }
 }

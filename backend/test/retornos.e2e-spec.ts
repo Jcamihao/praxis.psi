@@ -1,6 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
+import {
+  aadDe,
+  CriptografiaService,
+} from '../src/criptografia/criptografia.service';
 import { TenantPrismaService } from '../src/prisma/tenant-prisma.service';
 import {
   apagarClinicas,
@@ -9,9 +13,11 @@ import {
 } from './criar-app-sem-limite';
 import { CLIENTE_API } from './cliente-api';
 
-// Item 81 (Task 2) ponta a ponta: registro manual de sessao (POST/DELETE) e ajuste do prazo de
-// retorno (PATCH /eu/retorno-dias). Identidade de 404 (alheio == inexistente), senha provisoria
+// Item 81 ponta a ponta. Task 2: registro manual de sessao (POST/DELETE) e ajuste do prazo de
+// retorno (PATCH /eu/retorno-dias) — identidade de 404 (alheio == inexistente), senha provisoria
 // 403, limites do DTO e auditoria na mesma transacao sem nenhum conteudo.
+// Task 3: GET /retornos-a-vencer — bordos das duas regras, AMBOS, ordenacao, teto, RLS por
+// psicologo e mensagem pronta com nome decifrado de verdade.
 const sufixo = randomUUID().slice(0, 8);
 const SENHA = 'senha-forte-123';
 type U = { clinicaId: string; psicologoId: string; token: string };
@@ -314,5 +320,314 @@ describe('PATCH /eu/retorno-dias', () => {
     await ajustar(a.token, { retornoDias: 7 }).expect(200);
     await ajustar(a.token, { retornoDias: 365 }).expect(200);
     expect(await prazoNoBanco(a)).toEqual({ retornoDias: 365 });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Task 3 — GET /retornos-a-vencer.
+// FALTOU/REALIZADO sao semeados direto no banco pelo mesmo caminho da rota de desfecho da
+// agenda: o INSERT nasce AGENDADO (a policy compromisso_insert_proprio so aceita AGENDADO +
+// PENDENTE) e o desfecho chega por UPDATE — nao existe atalho; e assim que se planta falta.
+// O nome sai decifrado de verdade da rota; o teste compara com o nome da FIXTURE (nao
+// decifra nada aqui). Datas seguem relativas a hoje (nunca hardcode).
+// ---------------------------------------------------------------------------
+type Item = {
+  pacienteId: string;
+  nome: string;
+  ultimaSessaoEm: string | null;
+  diasSemSessao: number | null;
+  faltas30d: number;
+  motivo: string;
+  mensagemPronta: string;
+};
+const listar = (t?: string) => com(t, http().get('/retornos-a-vencer'));
+const itensDe = (res: request.Response) =>
+  (res.body as { itens: Item[] }).itens;
+const idsDe = (res: request.Response) => itensDe(res).map((i) => i.pacienteId);
+
+const MSG_SESSAO = (nome: string, dias: number) =>
+  `Oi, ${nome}! Faz ${dias} dias desde a nossa última conversa. Se fizer sentido a gente retomar, é só me responder e a gente marca um horário.`;
+const MSG_FALTAS = (nome: string) =>
+  `Oi, ${nome}! Notei que as duas últimas sessões não deram certo. Se ainda quiser retomar, me diga um horário que funciona para você.`;
+
+const pacienteNome = async (u: U, nome: string): Promise<string> => {
+  const res = await com(
+    u.token,
+    http().post('/pacientes').send({ nome }),
+  ).expect(201);
+  return (res.body as { id: string }).id;
+};
+
+const loginToken = async (email: string, senha: string): Promise<string> => {
+  const res = await http()
+    .post('/auth/login')
+    .set(CLIENTE_API)
+    .send({ email, senha })
+    .expect(200);
+  return (res.body as { token: string }).token;
+};
+
+const compromissoComEstado = async (
+  u: U,
+  pacienteId: string,
+  diaStr: string,
+  estado: 'REALIZADO' | 'FALTOU',
+) => {
+  const inicio = new Date(`${diaStr}T14:00:00.000Z`);
+  await app.get(TenantPrismaService).runComoUsuario(u, async (tx) => {
+    const c = await tx.compromisso.create({
+      data: {
+        id: randomUUID(),
+        clinicaId: u.clinicaId,
+        psicologoId: u.psicologoId,
+        pacienteId,
+        inicio,
+        fim: new Date(inicio.getTime() + 3_600_000),
+        modalidade: 'PRESENCIAL',
+      },
+    });
+    // INSERT so pode nascer AGENDADO (policy); o estado chega por UPDATE, como no PATCH
+    // de desfecho da agenda (compromisso_update_proprio deixa; grant de coluna tem estado).
+    await tx.compromisso.update({ where: { id: c.id }, data: { estado } });
+  });
+};
+
+describe('GET /retornos-a-vencer', () => {
+  // A suíte do PATCH deixou o prazo de A em 365; esta suíte fixa o proprio estado.
+  beforeAll(async () => {
+    await ajustar(a.token, { retornoDias: 30 }).expect(200);
+  });
+
+  it('200 com o contrato exato; sessao manual ha 31 dias entra SEM_SESSAO com mensagem pronta; 30 exatos fica fora', async () => {
+    const nomeV = `Vence ${sufixo}`;
+    const pv = await pacienteNome(a, nomeV);
+    await registrar(a, pv, { realizadaEm: diasAtras(31) }).expect(201);
+    const pj = await pacienteNome(a, `Junta ${sufixo}`);
+    await registrar(a, pj, { realizadaEm: diasAtras(30) }).expect(201);
+    const res = await listar(a.token).expect(200);
+    expect(Object.keys(res.body as object).sort()).toEqual([
+      'itens',
+      'retornoDias',
+    ]);
+    expect((res.body as { retornoDias: number }).retornoDias).toBe(30);
+    expect(idsDe(res)).toContain(pv);
+    expect(idsDe(res)).not.toContain(pj); // 30 dias exatos: ainda nao passou do prazo
+    expect(itensDe(res).find((i) => i.pacienteId === pv)).toEqual({
+      pacienteId: pv,
+      nome: nomeV, // decifragem real da rota bate com a fixture
+      ultimaSessaoEm: `${diasAtras(31)}T00:00:00.000Z`,
+      diasSemSessao: 31,
+      faltas30d: 0,
+      motivo: 'SEM_SESSAO',
+      mensagemPronta: MSG_SESSAO(nomeV, 31),
+    });
+    // Nada de dono nem de cifrado no corpo (shape do contrato e tudo).
+    expect(JSON.stringify(res.body)).not.toContain(a.clinicaId);
+    expect(JSON.stringify(res.body)).not.toContain(a.psicologoId);
+    expect(JSON.stringify(res.body)).not.toContain('nomeCifrado');
+  });
+
+  it('REALIZADO da agenda (instante) entra na uniao como ultima sessao', async () => {
+    const nome = `Agenda ${sufixo}`;
+    const p = await pacienteNome(a, nome);
+    await compromissoComEstado(a, p, diasAtras(31), 'REALIZADO');
+    const res = await listar(a.token).expect(200);
+    expect(itensDe(res).find((i) => i.pacienteId === p)).toEqual({
+      pacienteId: p,
+      nome,
+      ultimaSessaoEm: `${diasAtras(31)}T14:00:00.000Z`,
+      diasSemSessao: 31, // o dia UTC do instante, nao o instante
+      faltas30d: 0,
+      motivo: 'SEM_SESSAO',
+      mensagemPronta: MSG_SESSAO(nome, 31),
+    });
+  });
+
+  it('paciente sem historico (nem velho, nem com 1 so falta) nunca entra', async () => {
+    const pZero = await pacienteNome(a, `Zero ${sufixo}`);
+    const pUma = await pacienteNome(a, `UmaFalta ${sufixo}`);
+    await compromissoComEstado(a, pUma, diasAtras(10), 'FALTOU');
+    const res = await listar(a.token).expect(200);
+    expect(idsDe(res)).not.toContain(pZero);
+    expect(idsDe(res)).not.toContain(pUma); // 1 falta nunca comoe FALTAS e nao ha sessao
+  });
+
+  it('FALTAS: 2 FALTOU na janela trazem mesmo sem sessao; falta no 30o dia exato CONTA, a do 31o nao', async () => {
+    const nomeD = `FaltasDentro ${sufixo}`;
+    const dentro = await pacienteNome(a, nomeD);
+    await compromissoComEstado(a, dentro, diasAtras(30), 'FALTOU'); // 30o dia: janela >=
+    await compromissoComEstado(a, dentro, diasAtras(2), 'FALTOU');
+    const fora = await pacienteNome(a, `FaltasFora ${sufixo}`);
+    await compromissoComEstado(a, fora, diasAtras(31), 'FALTOU'); // 31o dia: fora da janela
+    await compromissoComEstado(a, fora, diasAtras(30), 'FALTOU'); // sobra 1 -> nao comoe
+    const res = await listar(a.token).expect(200);
+    expect(itensDe(res).find((i) => i.pacienteId === dentro)).toEqual({
+      pacienteId: dentro,
+      nome: nomeD,
+      ultimaSessaoEm: null,
+      diasSemSessao: null,
+      faltas30d: 2,
+      motivo: 'FALTAS',
+      mensagemPronta: MSG_FALTAS(nomeD),
+    });
+    expect(idsDe(res)).not.toContain(fora);
+  });
+
+  it('1 falta + sessao vencida: o motivo e SEM_SESSAO (nao composto), com faltas30d = 1', async () => {
+    const p = await pacienteNome(a, `Meia ${sufixo}`);
+    await registrar(a, p, { realizadaEm: diasAtras(40) }).expect(201);
+    await compromissoComEstado(a, p, diasAtras(10), 'FALTOU');
+    const res = await listar(a.token).expect(200);
+    const item = itensDe(res).find((i) => i.pacienteId === p)!;
+    expect(item.motivo).toBe('SEM_SESSAO');
+    expect(item.faltas30d).toBe(1);
+    expect(item.diasSemSessao).toBe(40);
+  });
+
+  it('AMBOS: sessao vencida + 2 faltas; a mensagem e a de sessao, com o dia', async () => {
+    const nome = `Ambos ${sufixo}`;
+    const p = await pacienteNome(a, nome);
+    await registrar(a, p, { realizadaEm: diasAtras(45) }).expect(201);
+    await compromissoComEstado(a, p, diasAtras(5), 'FALTOU');
+    await compromissoComEstado(a, p, diasAtras(3), 'FALTOU');
+    const res = await listar(a.token).expect(200);
+    expect(itensDe(res).find((i) => i.pacienteId === p)).toEqual({
+      pacienteId: p,
+      nome,
+      ultimaSessaoEm: `${diasAtras(45)}T00:00:00.000Z`,
+      diasSemSessao: 45,
+      faltas30d: 2,
+      motivo: 'AMBOS',
+      mensagemPronta: MSG_SESSAO(nome, 45),
+    });
+  });
+
+  it('paciente anonimizado (excluidoEm) nunca aparece, nem com sessao vencida', async () => {
+    const p = await pacienteNome(a, `Anon ${sufixo}`);
+    await registrar(a, p, { realizadaEm: diasAtras(60) }).expect(201);
+    await com(
+      a.token,
+      http().post(`/pacientes/${p}/excluir`).send({ confirmacao: 'EXCLUIR' }),
+    ).expect(200);
+    const res = await listar(a.token).expect(200);
+    expect(idsDe(res)).not.toContain(p);
+  });
+
+  it('ordenacao diasSemSessao DESC NULLS LAST, empate por faltas DESC — monotona na lista inteira', async () => {
+    const x = await pacienteNome(a, `OrdX ${sufixo}`); // 60 dias
+    await registrar(a, x, { realizadaEm: diasAtras(60) }).expect(201);
+    const w2 = await pacienteNome(a, `OrdW2 ${sufixo}`); // 40 dias + 2 faltas
+    await registrar(a, w2, { realizadaEm: diasAtras(40) }).expect(201);
+    await compromissoComEstado(a, w2, diasAtras(6), 'FALTOU');
+    await compromissoComEstado(a, w2, diasAtras(4), 'FALTOU');
+    const w1 = await pacienteNome(a, `OrdW1 ${sufixo}`); // 40 dias, zero falta
+    await registrar(a, w1, { realizadaEm: diasAtras(40) }).expect(201);
+    const z = await pacienteNome(a, `OrdZ ${sufixo}`); // so faltas (sem dias)
+    await compromissoComEstado(a, z, diasAtras(2), 'FALTOU');
+    await compromissoComEstado(a, z, diasAtras(1), 'FALTOU');
+    const res = await listar(a.token).expect(200);
+    const itens = itensDe(res);
+    // Vale para TODOS os itens (incluindo resduos dos testes anteriores), nao so os meus.
+    const chave = (i: Item) => [i.diasSemSessao ?? -1, i.faltas30d] as const;
+    for (let i = 1; i < itens.length; i++) {
+      const [pd, pf] = chave(itens[i - 1]);
+      const [qd, qf] = chave(itens[i]);
+      expect(pd > qd || (pd === qd && pf >= qf)).toBe(true);
+    }
+    const ids = itens.map((i) => i.pacienteId);
+    expect(ids.indexOf(x)).toBeLessThan(ids.indexOf(w2));
+    expect(ids.indexOf(w2)).toBeLessThan(ids.indexOf(w1)); // empate nos dias: faltas primeiro
+    expect(ids.indexOf(w1)).toBeLessThan(ids.indexOf(z)); // NULLS LAST por ultimo
+  });
+
+  it('ADMIN (dono da clinica) ve so os proprios pacientes; o colega ve os dele (spec 4)', async () => {
+    const emailCol = `col-${sufixo}@teste.local`;
+    await com(
+      a.token,
+      http().post('/psicologos').send({
+        nome: 'Colega Retornos',
+        email: emailCol,
+        senha: SENHA,
+        abordagemPadrao: 'TCC',
+      }),
+    ).expect(201);
+    // Senha provisoria bloqueia as rotas novas: o colega troca a senha (fluxo do item 62)
+    // e so entao registra sessao no paciente DELE.
+    const t1 = await loginToken(emailCol, SENHA);
+    await com(
+      t1,
+      http()
+        .post('/auth/trocar-senha')
+        .set(CLIENTE_API)
+        .send({ senhaAtual: SENHA, novaSenha: 'nova-senha-forte-456' }),
+    ).expect(200);
+    const tCol = await loginToken(emailCol, 'nova-senha-forte-456');
+    const nomeCol = `Paciente do Colega ${sufixo}`;
+    const pCol = await pacienteNome({ ...a, token: tCol }, nomeCol);
+    await registrar({ ...a, token: tCol }, pCol, {
+      realizadaEm: diasAtras(40),
+    }).expect(201);
+    const resCol = await listar(tCol).expect(200);
+    expect(idsDe(resCol)).toContain(pCol); // o colega ve o proprio
+    const resA = await listar(a.token).expect(200);
+    expect(idsDe(resA)).not.toContain(pCol); // o ADMIN nao ve paciente de colega...
+    expect(JSON.stringify(resA.body)).not.toContain(nomeCol); // ...nem como contagem/nome
+  });
+
+  it('psicologo de outra clinica (B) nao ve paciente de A nem como contagem: lista vazia', async () => {
+    const res = await listar(b.token).expect(200);
+    expect(res.body).toEqual({ retornoDias: 30, itens: [] });
+  });
+
+  it('sem token = 401; senha provisoria = 403 (nenhuma rota nova libera provisoria)', async () => {
+    await listar(undefined).expect(401);
+    const emailP = `prov-lista-${sufixo}@teste.local`;
+    await com(
+      a.token,
+      http().post('/psicologos').send({
+        nome: 'Provisorio Lista',
+        email: emailP,
+        senha: SENHA,
+        abordagemPadrao: 'TCC',
+      }),
+    ).expect(201);
+    await listar(await loginToken(emailP, SENHA)).expect(403);
+  });
+
+  it('teto de 200: 205 vencidos no banco devolvem exatamente 200 itens', async () => {
+    // Semeia direto no banco (410 POSTs HTTP seriam um e2e caro): nomes CIFRADOS DE VERDADE
+    // (mesmo AAD da rota) para a decifragem dos 200 itens funcionar. Limpeza = apagarClinicas
+    // (SessaoManual e Paciente saem por psicologo sob o desvio de teste).
+    const cripto = new CriptografiaService(); // mesma PRAXIS_MASTER_KEY do criarAppSemLimite
+    const ids: string[] = [];
+    await app.get(TenantPrismaService).runComoUsuario(a, async (tx) => {
+      await tx.paciente.createMany({
+        data: Array.from({ length: 205 }, () => {
+          const id = randomUUID();
+          ids.push(id);
+          return {
+            id,
+            clinicaId: a.clinicaId,
+            psicologoId: a.psicologoId,
+            nomeCifrado: cripto.cifrar(
+              a.clinicaId,
+              `Teto ${id.slice(0, 8)}`,
+              aadDe('Paciente', 'nomeCifrado', id, a.psicologoId),
+            ),
+          };
+        }),
+      });
+      await tx.sessaoManual.createMany({
+        data: ids.map((pacienteId) => ({
+          id: randomUUID(),
+          clinicaId: a.clinicaId,
+          psicologoId: a.psicologoId,
+          pacienteId,
+          realizadaEm: new Date(`${diasAtras(60)}T00:00:00.000Z`),
+        })),
+      });
+    });
+    const res = await listar(a.token).expect(200);
+    expect(itensDe(res)).toHaveLength(200);
   });
 });

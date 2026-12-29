@@ -509,6 +509,66 @@ describe('GET /pacientes/:id/exportar: passaporte (item 80)', () => {
   });
 });
 
+// SessaoManual (item 81): metadado de datas em claro (nada cifrado). Entra no arquivo como
+// `sessoesManuais: [{ realizadaEm }]`, no MESMO formato ISO que o POST devolve.
+describe('GET /pacientes/:id/exportar: sessoes manuais (item 81)', () => {
+  const diaUtc = (d: Date) => d.toISOString().slice(0, 10);
+  const diasAtras = (n: number) =>
+    diaUtc(new Date(Date.now() - n * 86_400_000));
+  const registrar = (u: Usuario, pid: string, realizadaEm: string) =>
+    com(u.token, http().post(`/pacientes/${pid}/sessoes-manuais`)).send({
+      realizadaEm,
+    });
+
+  it('datas registradas saem em ordem crescente e no formato do POST; sem registro: lista vazia', async () => {
+    const dono = await novaClinica(email('sm81'));
+    const pid = await criarPaciente(dono);
+    // Registra fora de ordem de proposito: o arquivo sai ordenado pela data.
+    const d2 = diasAtras(100);
+    const d1 = diasAtras(400);
+    await registrar(dono, pid, d2).expect(201);
+    await registrar(dono, pid, d1).expect(201);
+
+    const d = corpo<{ sessoesManuais: { realizadaEm: string }[] }>(
+      await exportar(dono, pid).expect(200),
+    );
+    expect(d.sessoesManuais).toEqual([
+      { realizadaEm: `${d1}T00:00:00.000Z` },
+      { realizadaEm: `${d2}T00:00:00.000Z` },
+    ]);
+
+    // Paciente sem NENHUM registro: a chave existe e vem vazia (mesma regra das outras listas).
+    const vazio = await criarPaciente(dono);
+    const semNada = corpo<{ sessoesManuais: unknown[] }>(
+      await exportar(dono, vazio).expect(200),
+    );
+    expect(semNada.sessoesManuais).toEqual([]);
+  });
+
+  it('sessoes manuais de OUTRO paciente do mesmo psicologo ficam fora do arquivo', async () => {
+    const dono = await novaClinica(email('sm81viz'));
+    const a = await criarPaciente(dono);
+    const b = await criarPaciente(dono);
+    const da = diasAtras(50);
+    const db = diasAtras(20);
+    await registrar(dono, a, da).expect(201);
+    await registrar(dono, b, db).expect(201);
+
+    const doA = corpo<{ sessoesManuais: { realizadaEm: string }[] }>(
+      await exportar(dono, a).expect(200),
+    );
+    expect(doA.sessoesManuais).toEqual([
+      { realizadaEm: `${da}T00:00:00.000Z` },
+    ]);
+    const doB = corpo<{ sessoesManuais: { realizadaEm: string }[] }>(
+      await exportar(dono, b).expect(200),
+    );
+    expect(doB.sessoesManuais).toEqual([
+      { realizadaEm: `${db}T00:00:00.000Z` },
+    ]);
+  });
+});
+
 describe('GET /pacientes/:id/exportar: limite por psicologo', () => {
   it('10 por hora por psicologo: a 11a = 429 com Retry-After; a leitura normal do paciente segue 200', async () => {
     const dono = await novaClinica(email('limite'));

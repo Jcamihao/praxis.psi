@@ -139,6 +139,9 @@ const lerTudo = (u: Usuario, pid?: string) =>
       consentimentos: await tx.consentimento.findMany({
         where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
       }),
+      sessoesManuais: await tx.sessaoManual.findMany({
+        where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
+      }),
       exclusoes: await tx.auditoria.findMany({
         where: { psicologoId: u.psicologoId, acao: 'EXCLUIU' },
       }),
@@ -743,6 +746,67 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     // Trilha de consentimento intacta: o CONCEDIDO continua la e a exclusao audita 1 vez.
     expect(t.consentimentos.length).toBeGreaterThan(0);
     expect(t.exclusoes).toHaveLength(1);
+  });
+
+  // SessaoManual (item 81, spec 8): metadado de datas em claro — sobrevive a anonimizacao
+  // INTACTO ao lado do tombstone (igual Compromisso: datas nao identificam sem o paciente) e
+  // POST novo no anonimizado e o MESMO 404 (o service barra; a barreira real e o trigger de
+  // INSERT, coberto no retornos.e2e-spec). Aqui se prova o fluxo real da rota de exclusao.
+  it('sessoes manuais: linhas sobrevivem intactas ao lado do tombstone e POST novo e 404', async () => {
+    const diaUtc = (x: Date) => x.toISOString().slice(0, 10);
+    const diasAtras = (n: number) =>
+      diaUtc(new Date(Date.now() - n * 86_400_000));
+    const dono = await novaClinica(email('sm-exc'));
+    const pid = corpo<{ id: string }>(
+      await com(dono.token, http().post('/pacientes'))
+        .send({ nome: NOME, nascimento: NASC, telefone: TEL, email: EMAIL_PAC })
+        .expect(201),
+    ).id;
+    const s1 = corpo<{ id: string; realizadaEm: string }>(
+      await com(dono.token, http().post(`/pacientes/${pid}/sessoes-manuais`))
+        .send({ realizadaEm: diasAtras(400) })
+        .expect(201),
+    );
+    const s2 = corpo<{ id: string; realizadaEm: string }>(
+      await com(dono.token, http().post(`/pacientes/${pid}/sessoes-manuais`))
+        .send({ realizadaEm: diasAtras(100) })
+        .expect(201),
+    );
+    const antes = await lerTudo(dono, pid);
+    expect(antes.sessoesManuais).toHaveLength(2);
+
+    await excluir(dono, pid).expect(200);
+    const t = await lerTudo(dono, pid);
+
+    // Sobrevivencia: as MESMAS linhas (id, data e criadoEm) ao lado do paciente-tombstone.
+    expect(t.sessoesManuais).toEqual(antes.sessoesManuais);
+    expect(t.sessoesManuais.map((x) => x.id).sort()).toEqual(
+      [s1.id, s2.id].sort(),
+    );
+    expect(t.pacientes[0].excluidoEm).toBeInstanceOf(Date);
+    expect(
+      cripto.decifrar(
+        dono.clinicaId,
+        t.pacientes[0].nomeCifrado,
+        aadDe('Paciente', 'nomeCifrado', pid, dono.psicologoId),
+      ),
+    ).toBe(TOMB_NOME);
+
+    // POST novo no anonimizado: o MESMO 404 do inexistente e zero linha nova (a data de hoje
+    // e valida: se passasse do 404, viraria INSERT — o trigger de banco nega igual).
+    const novo = await com(
+      dono.token,
+      http().post(`/pacientes/${pid}/sessoes-manuais`),
+    )
+      .send({ realizadaEm: diaUtc(new Date()) })
+      .expect(404);
+    expect(novo.body).toEqual({
+      statusCode: 404,
+      message: 'Paciente nao encontrado',
+      error: 'Not Found',
+    });
+    const depois = await lerTudo(dono, pid);
+    expect(depois.sessoesManuais).toEqual(antes.sessoesManuais);
   });
 
   it('falha no meio (auditoria cai depois da funcao): 500 e TUDO intacto', async () => {

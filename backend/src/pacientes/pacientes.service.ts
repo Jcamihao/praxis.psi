@@ -42,7 +42,7 @@ const COLUNAS_PASSAPORTE = [
   'semanaCifrado',
 ] as const;
 // Exportacao (item 26, portabilidade): formato versionado. Teto de 2000 linhas por lista (documentos,
-// consentimentos, convites e passaportes): acima disso = 413, sem montar o arquivo em memoria.
+// consentimentos, convites, passaportes e sessoes manuais): acima disso = 413, sem montar o arquivo em memoria.
 export const VERSAO_EXPORTACAO = 1;
 const TETO_EXPORTACAO = 2000;
 const EXPORTACAO_GRANDE =
@@ -219,12 +219,21 @@ export class PacientesService {
         orderBy: { respondidoEm: 'asc' },
         take: TETO_EXPORTACAO + 1,
       });
+      // SessaoManual (item 81): metadado de datas em claro (nada cifrado, mesmo regime do
+      // restante). Sai no MESMO formato ISO que o POST devolve (meia-noite UTC).
+      const sessoesManuais = await tx.sessaoManual.findMany({
+        where: dono,
+        orderBy: { realizadaEm: 'asc' },
+        take: TETO_EXPORTACAO + 1,
+        select: { realizadaEm: true },
+      });
       if (
         documentos.length > TETO_EXPORTACAO ||
         consentimentos.length > TETO_EXPORTACAO ||
         convites.length > TETO_EXPORTACAO ||
         convitesPassaporte.length > TETO_EXPORTACAO ||
-        respostasPassaporte.length > TETO_EXPORTACAO
+        respostasPassaporte.length > TETO_EXPORTACAO ||
+        sessoesManuais.length > TETO_EXPORTACAO
       ) {
         throw new PayloadTooLargeException(EXPORTACAO_GRANDE);
       }
@@ -280,6 +289,10 @@ export class PacientesService {
           apetite: this.notaPassaporte(r, 'apetiteCifrado'),
           trazer: this.textoPassaporte(r, 'trazerCifrado'),
           semana: this.textoPassaporte(r, 'semanaCifrado'),
+        })),
+        // Forma fixa do spec 8: so a data, no MESMO formato ISO que o POST devolve.
+        sessoesManuais: sessoesManuais.map((s) => ({
+          realizadaEm: s.realizadaEm.toISOString(),
         })),
         aviso: AVISO_EXPORTACAO,
       };

@@ -44,6 +44,11 @@ export const ACOES = [
   'CANCELOU_COMPROMISSO',
   'MARCOU_COMPROMISSO',
   'ALTEROU_ESTADO_COMPROMISSO',
+  // Retornos a vencer (item 81): sessao manual e prazo de retorno. RECURSO 'Retornos',
+  // recursoId = id da sessao (sessoes) ou do psicologo (prazo).
+  'REGISTROU_SESSAO_MANUAL',
+  'APAGOU_SESSAO_MANUAL',
+  'AJUSTOU_RETORNO_DIAS',
 ] as const;
 export const RECURSOS = [
   'Paciente',
@@ -57,6 +62,7 @@ export const RECURSOS = [
   'PedidoTransferencia',
   'IntegracaoGoogle',
   'Compromisso',
+  'Retornos',
 ] as const;
 export type AcaoAuditoria = (typeof ACOES)[number];
 export type RecursoAuditado = (typeof RECURSOS)[number];

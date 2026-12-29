@@ -45,6 +45,9 @@ model Psicologo {
   // Desativado pelo ADMIN (item 58): nao entra mais; dados ficam guardados. Nunca reativa.
   ativo           Boolean     @default(true)
   desativadoEm    DateTime?
+  // Prazo de "Retornos a Vencer" (item 81): dias sem sessao para cobrar retorno. CHECK
+  // 7-365 no banco; so a propria linha atualiza (psicologo_update_proprio + grant de coluna).
+  retornoDias     Int         @default(30)
   createdAt       DateTime    @default(now())
   pacientes       Paciente[]
   auditorias      Auditoria[]
@@ -84,6 +87,7 @@ model Paciente {
   passaporteRespostas PassaporteResposta[]
   documentos          Documento[]
   compromissos        Compromisso[]
+  sessoesManuais      SessaoManual[]
 
   // Alvo das FKs compostas das filhas (sessao, documento...): inclui o dono.
   @@unique([id, psicologoId, clinicaId])
@@ -328,6 +332,25 @@ model Compromisso {
   @@unique([id, psicologoId, clinicaId])
   @@index([clinicaId, psicologoId, inicio])
   @@index([clinicaId, psicologoId, pacienteId, inicio])
+}
+
+// Sessao registrada a mao (item 81): dado administrativo (so datas) para calcular retornos a
+// vencer. Sem criptografia (em claro, igual a Compromisso.inicio; a identidade do paciente fica
+// protegida pelo RLS e pela anonimizacao). NAO e prontuario nem append-only: o proprio psicologo
+// SELECT/INSERT/DELETE (data digitada errada se refaz, nao se edita; por isso sem UPDATE), e a
+// trilha de quem registrou/excluiu fica na Auditoria. Barreira compartilhada barra INSERT em
+// paciente anonimizado. O id e gerado no app.
+model SessaoManual {
+  id          String   @id
+  clinicaId   String
+  psicologoId String
+  pacienteId  String
+  paciente    Paciente @relation(fields: [pacienteId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  realizadaEm DateTime
+  criadoEm    DateTime @default(now())
+
+  // A lista de retornos: sessoes mais recentes primeiro. Sem unique: um paciente pode ter N.
+  @@index([clinicaId, psicologoId, pacienteId, realizadaEm(sort: Desc)])
 }
 
 // Transferencia de pacientes (item 67): pedido do ADMIN, aceite do DESTINO, lotes executados pelo

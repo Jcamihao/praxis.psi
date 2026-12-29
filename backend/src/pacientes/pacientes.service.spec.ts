@@ -699,6 +699,7 @@ function montarExportar(
     convites?: object[];
     convitesPass?: object[];
     respostasPass?: object[];
+    sessoesMan?: object[];
   } = {},
 ) {
   const paciente =
@@ -731,6 +732,7 @@ function montarExportar(
     conviteConsentimento: { findMany: filtra(dados.convites) },
     passaporteConvite: { findMany: filtra(dados.convitesPass) },
     passaporteResposta: { findMany: filtra(dados.respostasPass) },
+    sessaoManual: { findMany: filtra(dados.sessoesMan) },
   };
   const tenant = {
     runComoUsuario: jest.fn(
@@ -816,6 +818,7 @@ describe('PacientesService.exportar', () => {
         'geradoEm',
         'paciente',
         'respostasPassaporte',
+        'sessoesManuais',
         'versao',
       ].sort(),
     );
@@ -1037,6 +1040,35 @@ describe('PacientesService.exportar', () => {
     expect(tx.conviteConsentimento.findMany.mock.calls[0][0].where).toEqual(
       dono,
     );
+  });
+
+  it('sessoes manuais (item 81): filtra pelo dono e sai como [{ realizadaEm }] em ISO', async () => {
+    const cripto = criptoDeTeste();
+    const { service, tx } = montarExportar(cripto, {
+      sessoesMan: [
+        {
+          pacienteId: EXP_PID,
+          clinicaId: user.clinicaId,
+          psicologoId: user.psicologoId,
+          realizadaEm: DATA_EXP,
+        },
+        {
+          pacienteId: randomUUID(),
+          clinicaId: user.clinicaId,
+          psicologoId: user.psicologoId,
+          realizadaEm: DATA_EXP,
+        },
+      ],
+    });
+    const r = await service.exportar(user, EXP_PID);
+    const dono = {
+      pacienteId: EXP_PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    };
+    expect(tx.sessaoManual.findMany.mock.calls[0][0].where).toEqual(dono);
+    // So a data, no formato ISO do POST (meia-noite UTC); linha de outro paciente filtrada.
+    expect(r.sessoesManuais).toEqual([{ realizadaEm: DATA_EXP.toISOString() }]);
   });
 
   it('passaporte (item 80): filtra pelo dono; resposta decifrada (numeros e textos) e convite sem conteudo no arquivo', async () => {

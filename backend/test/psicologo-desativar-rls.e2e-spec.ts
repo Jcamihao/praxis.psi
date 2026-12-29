@@ -113,6 +113,8 @@ describe('estrutura (item 58)', () => {
       'ativo',
       'desativadoEm',
       'nome',
+      // retornoDias (item 81): grant de coluna novo em 20261228120000.
+      'retornoDias',
       'senhaHash',
       'senhaProvisoria',
       'tokenVersao',

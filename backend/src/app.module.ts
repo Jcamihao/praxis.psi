@@ -12,6 +12,7 @@ import { LimiteTentativasModule } from './limite-tentativas/limite-tentativas.mo
 import { PacientesModule } from './pacientes/pacientes.module';
 import { PassaporteModule } from './passaporte/passaporte.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RetornosModule } from './retornos/retornos.module';
 import { SaudeController } from './saude/saude.controller';
 import { TransferenciasModule } from './transferencias/transferencias.module';
 import { AgendaGoogleModule } from './agenda-google/agenda-google.module';
@@ -33,6 +34,7 @@ import { AgendaGoogleModule } from './agenda-google/agenda-google.module';
     GeracaoIaModule,
     TransferenciasModule,
     AgendaGoogleModule,
+    RetornosModule,
   ],
   controllers: [SaudeController],
 })

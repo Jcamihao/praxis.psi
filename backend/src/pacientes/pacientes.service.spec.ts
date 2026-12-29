@@ -1068,9 +1068,7 @@ describe('PacientesService.exportar', () => {
     };
     expect(tx.sessaoManual.findMany.mock.calls[0][0].where).toEqual(dono);
     // So a data, no formato ISO do POST (meia-noite UTC); linha de outro paciente filtrada.
-    expect(r.sessoesManuais).toEqual([
-      { realizadaEm: DATA_EXP.toISOString() },
-    ]);
+    expect(r.sessoesManuais).toEqual([{ realizadaEm: DATA_EXP.toISOString() }]);
   });
 
   it('passaporte (item 80): filtra pelo dono; resposta decifrada (numeros e textos) e convite sem conteudo no arquivo', async () => {

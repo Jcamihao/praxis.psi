@@ -1,12 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import {
-  BadRequestException,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { isUUID } from 'class-validator';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { isUUID, validate } from 'class-validator';
 import { relogio } from '../comum/relogio';
 import type { TenantPrismaService } from '../prisma/tenant-prisma.service';
+import { RegistrarSessaoDto } from './retornos.dto';
 import { RetornosService } from './retornos.service';
 
 const user = {
@@ -68,7 +66,7 @@ function montar(opts: { achaPaciente?: boolean; deleteCount?: number } = {}) {
 }
 
 describe('RetornosService.registrarSessao', () => {
-  it('insere com id gerado no app, dono do token e a data recebida; devolve so id e realizadaEm; audita na mesma transacao', async () => {
+  it('insere com id gerado no app, dono do token e a data NORMALIZADA para meia-noite UTC; devolve so id e realizadaEm; audita na mesma transacao', async () => {
     const { tx, service, registrar } = montar();
     const realizadaEm = new Date('2026-12-20T14:00:00.000Z');
     const r = await service.registrarSessao(user, pacienteId, realizadaEm);
@@ -81,13 +79,13 @@ describe('RetornosService.registrarSessao', () => {
     expect(resto).toEqual({
       ...dono,
       pacienteId,
-      realizadaEm,
+      realizadaEm: new Date('2026-12-20T00:00:00.000Z'),
     });
     expect(typeof idGerado).toBe('string');
     expect(isUUID(idGerado as string)).toBe(true);
     expect(r).toEqual({
       id: chamada.id,
-      realizadaEm: '2026-12-20T14:00:00.000Z',
+      realizadaEm: '2026-12-20T00:00:00.000Z',
     });
     expect(registrar).toHaveBeenCalledWith(
       tx,
@@ -98,34 +96,27 @@ describe('RetornosService.registrarSessao', () => {
     );
   });
 
-  it('hoje exato e aceito; hoje + 1 minuto vira 400 sem tocar no banco', async () => {
+  it('hoje (data pura) e aceito; hoje + 1 dia vira 400 sem tocar no banco', async () => {
     const { tx, service, registrar } = montar();
     await expect(
-      service.registrarSessao(user, pacienteId, AGORA),
+      service.registrarSessao(user, pacienteId, new Date('2026-12-27')),
     ).resolves.toBeTruthy();
     tx.sessaoManual.create.mockClear();
     registrar.mockClear();
     await expect(
-      service.registrarSessao(
-        user,
-        pacienteId,
-        new Date(AGORA.getTime() + 60_000),
-      ),
+      service.registrarSessao(user, pacienteId, new Date('2026-12-28')),
     ).rejects.toThrow(BadRequestException);
     expect(tx.sessaoManual.create).not.toHaveBeenCalled();
     expect(registrar).not.toHaveBeenCalled();
   });
 
-  it('hoje - 2 anos exato e aceito; um dia antes vira 400', async () => {
+  it('hoje - 2 anos em DATA PURA e aceito (borda por dia, nao por instante); um dia antes vira 400', async () => {
     const { tx, service } = montar();
-    const limite = new Date(AGORA);
-    limite.setUTCFullYear(limite.getUTCFullYear() - 2);
     await expect(
-      service.registrarSessao(user, pacienteId, limite),
+      service.registrarSessao(user, pacienteId, new Date('2024-12-27')),
     ).resolves.toBeTruthy();
-    const fora = new Date(limite.getTime() - 24 * 3600_000);
     await expect(
-      service.registrarSessao(user, pacienteId, fora),
+      service.registrarSessao(user, pacienteId, new Date('2024-12-26')),
     ).rejects.toThrow(BadRequestException);
     expect(tx.sessaoManual.create.mock.calls.length).toBe(1);
   });
@@ -224,12 +215,26 @@ describe('RetornosService.ajustarPrazo', () => {
     );
   });
 
-  it('0 linhas (linha nao existe mais) = 401, sem auditoria', async () => {
+  it('0 linhas (linha nao existe mais) = 404 identico ao das rotas irmas, sem auditoria', async () => {
     const { tx, service, registrar } = montar();
     tx.psicologo.updateMany = jest.fn(() => Promise.resolve({ count: 0 }));
-    await expect(service.ajustarPrazo(user, 30)).rejects.toThrow(
-      UnauthorizedException,
-    );
+    const erro = await service.ajustarPrazo(user, 30).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(NotFoundException);
+    expect((erro as Error).message).toBe('Psicologo nao encontrado');
     expect(registrar).not.toHaveBeenCalled();
+  });
+});
+
+describe('RegistrarSessaoDto', () => {
+  const checar = async (realizadaEm: unknown) =>
+    (await validate(plainToInstance(RegistrarSessaoDto, { realizadaEm })))
+      .length === 0;
+
+  it('aceita so data pura AAAA-MM-DD; data-hora (mesmo de hoje) vira 400', async () => {
+    await expect(checar('2026-12-27')).resolves.toBe(true);
+    await expect(checar('2026-12-27T16:00:00-03:00')).resolves.toBe(false);
+    await expect(checar('2026-12-27T12:00:00.000Z')).resolves.toBe(false);
+    await expect(checar('27/12/2026')).resolves.toBe(false);
+    await expect(checar('')).resolves.toBe(false);
   });
 });

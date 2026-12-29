@@ -1,10 +1,14 @@
 import { Type } from 'class-transformer';
-import { IsInt, IsISO8601, Max, Min } from 'class-validator';
+import { IsInt, IsISO8601, Matches, Max, Min } from 'class-validator';
 
-// Data da sessao: ISO 8601 (data pura ou data-hora). A faixa (ate hoje, ate 2 anos atras) e do
-// service, que usa o relogio do app; o DTO so barra o formato.
+// Data da sessao: SO data pura AAAA-MM-DD (a sessao e um dia, nao um instante; a faixa
+// "ate hoje, ate 2 anos atras" e do service, que usa o relogio do app). class-validator 0.15
+// nao tem opcao "date-only" no @IsISO8601, entao o @Matches nega data-hora com 400 proprio.
 export class RegistrarSessaoDto {
   @IsISO8601({ strict: true })
+  @Matches(/^\d{4}-\d{2}-\d{2}$/, {
+    message: 'realizadaEm deve ser AAAA-MM-DD',
+  })
   realizadaEm!: string;
 }
 

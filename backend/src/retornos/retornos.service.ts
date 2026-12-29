@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
@@ -15,7 +14,13 @@ type Dono = Pick<UsuarioAutenticado, 'clinicaId' | 'psicologoId'>;
 
 const NAO_ENCONTRADO = 'Paciente nao encontrado';
 const SESSAO_NAO_ENCONTRADA = 'Sessao manual nao encontrada';
+const PSICOLOGO_NAO_ENCONTRADO = 'Psicologo nao encontrado';
 const DATA_INVALIDA = 'Data invalida';
+
+// Data no dia UTC (meia-noite): sessao manual e dia, nao instante. Comparar instantes rejeitaria
+// "hoje - 2 anos" em data pura (que chega em meia-noite) contra o relogio com hora do dia.
+const diaDe = (d: Date) =>
+  Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
 
 // Escrita do PSICOLOGO (autenticado, runComoUsuario, auditoria na mesma transacao). Sessao manual
 // e dado administrativo (so datas, nada clinico): o proprio psicologo cria e apaga, nunca edita
@@ -33,18 +38,23 @@ export class RetornosService {
     realizadaEm: Date,
   ) {
     const agora = relogio.agora();
-    const maisAntiga = new Date(agora);
-    maisAntiga.setUTCFullYear(maisAntiga.getUTCFullYear() - 2);
-    // Sessao futura ou mais velha que 2 anos nao faz sentido para "retornos a vencer". O 400 nao
-    // ecoa a data recebida e nem chega ao banco.
-    if (realizadaEm > agora || realizadaEm < maisAntiga) {
+    // A faixa e POR DIA (UTC): rejeita dia > hoje ou dia < hoje - 2 anos. O 400 nao ecoa a data
+    // recebida e nem chega ao banco.
+    const realizadaEmDia = diaDe(realizadaEm);
+    const doisAnosAtras = Date.UTC(
+      agora.getUTCFullYear() - 2,
+      agora.getUTCMonth(),
+      agora.getUTCDate(),
+    );
+    if (realizadaEmDia > diaDe(agora) || realizadaEmDia < doisAnosAtras) {
       throw new BadRequestException(DATA_INVALIDA);
     }
+    const realizada = new Date(realizadaEmDia); // meia-noite UTC: o dia, nao o instante.
     const id = randomUUID(); // SessaoManual.id nao tem default: o app gera.
     return this.tenant.runComoUsuario(user, async (tx) => {
       await this.exigirPaciente(tx, user, pacienteId);
       const criada = await tx.sessaoManual.create({
-        data: { id, ...this.dono(user), pacienteId, realizadaEm },
+        data: { id, ...this.dono(user), pacienteId, realizadaEm: realizada },
         select: { id: true, realizadaEm: true },
       });
       await this.auditoria.registrar(
@@ -89,7 +99,7 @@ export class RetornosService {
         where: { id: user.psicologoId, clinicaId: user.clinicaId },
         data: { retornoDias },
       });
-      if (r.count !== 1) throw new UnauthorizedException();
+      if (r.count !== 1) throw new NotFoundException(PSICOLOGO_NAO_ENCONTRADO);
       await this.auditoria.registrar(
         tx,
         user,

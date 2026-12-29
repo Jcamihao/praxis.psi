@@ -24,6 +24,13 @@ const http = () => request(app.getHttpServer());
 const com = (t: string | undefined, r: request.Test) =>
   t ? r.set('Authorization', `Bearer ${t}`) : r;
 
+// Datas SEMPRE calculadas a partir de hoje (UTC), nunca hardcode: a janela de 2 anos caducaria
+// em dez/2028 e a suite viraria bomba-relógio.
+const diaUtc = (d: Date) => d.toISOString().slice(0, 10);
+const hoje = () => diaUtc(new Date());
+const diasAtras = (n: number) => diaUtc(new Date(Date.now() - n * 86_400_000));
+const amanha = () => diaUtc(new Date(Date.now() + 86_400_000));
+
 async function novaClinica(): Promise<U> {
   const email = `ret-${++n}-${sufixo}@teste.local`;
   const res = await http()
@@ -114,18 +121,17 @@ afterAll(async () => {
 });
 
 describe('POST /pacientes/:id/sessoes-manuais', () => {
-  it('registra data de hoje, grava a linha com o dono do token e audita sem conteudo', async () => {
-    const agora = new Date().toISOString();
-    const res = await registrar(a, pa, { realizadaEm: agora }).expect(201);
+  it('registra a data de hoje (pura), grava a linha com o dono do token e audita sem conteudo', async () => {
+    const res = await registrar(a, pa, { realizadaEm: hoje() }).expect(201);
     const corpo = res.body as { id: string; realizadaEm: string };
     const { id, realizadaEm } = corpo;
     expect(Object.keys(corpo).sort()).toEqual(['id', 'realizadaEm']);
-    expect(realizadaEm).toBe(new Date(agora).toISOString());
+    expect(realizadaEm).toBe(`${hoje()}T00:00:00.000Z`);
     const l = await linha(a, id);
     expect(l).toEqual({
       id,
       pacienteId: pa,
-      realizadaEm: new Date(agora),
+      realizadaEm: new Date(`${hoje()}T00:00:00.000Z`),
     });
     const tr = await trilha(a);
     expect(tr).toContainEqual({
@@ -138,10 +144,10 @@ describe('POST /pacientes/:id/sessoes-manuais', () => {
   });
 
   it('aceita data pura (YYYY-MM-DD) e mais de uma sessao para o mesmo paciente', async () => {
-    const r1 = await registrar(a, pa, { realizadaEm: '2026-12-01' }).expect(
+    const r1 = await registrar(a, pa, { realizadaEm: diasAtras(28) }).expect(
       201,
     );
-    const r2 = await registrar(a, pa, { realizadaEm: '2026-12-02' }).expect(
+    const r2 = await registrar(a, pa, { realizadaEm: diasAtras(27) }).expect(
       201,
     );
     expect((r1.body as { id: string }).id).not.toBe(
@@ -149,13 +155,17 @@ describe('POST /pacientes/:id/sessoes-manuais', () => {
     );
   });
 
-  it('data futura ou mais velha que 2 anos = 400 sem ecoar a data, sem gravar nada', async () => {
-    const futura = new Date(Date.now() + 3_600_000).toISOString();
-    const velha = new Date(Date.UTC(2020, 0, 1)).toISOString();
+  it('data futura, +2 anos, data-hora ou formato errado = 400 sem ecoar a data, sem gravar nada', async () => {
     const antes = (await trilha(a)).filter(
       (l) => l.acao === 'REGISTROU_SESSAO_MANUAL',
     ).length;
-    for (const realizadaEm of [futura, velha, '27/12/2026', ' Ontem ']) {
+    for (const realizadaEm of [
+      amanha(),
+      '2020-01-01',
+      new Date().toISOString(), // data-hora: o DTO so aceita AAAA-MM-DD
+      '27/12/2026',
+      ' Ontem ',
+    ]) {
       const res = await registrar(a, pa, { realizadaEm }).expect(400);
       expect(JSON.stringify(res.body)).not.toContain(String(realizadaEm));
     }
@@ -166,16 +176,36 @@ describe('POST /pacientes/:id/sessoes-manuais', () => {
   });
 
   it('paciente de outra clinica = MESMO 404 do inexistente, sem gravar', async () => {
-    const hoje = new Date().toISOString();
     const inexistente = await registrar(a, randomUUID(), {
-      realizadaEm: hoje,
+      realizadaEm: hoje(),
     }).expect(404);
-    const alheio = await registrar(b, pa, { realizadaEm: hoje }).expect(404);
+    const alheio = await registrar(b, pa, { realizadaEm: hoje() }).expect(404);
     expect(alheio.body).toEqual(inexistente.body);
     expect(JSON.stringify(alheio.body)).toBe(JSON.stringify(inexistente.body));
     expect((alheio.body as { message: string }).message).toBe(
       'Paciente nao encontrado',
     );
+  });
+
+  it('paciente anonimizado (spec 9): POST = 404 Paciente nao encontrado e zero INSERT', async () => {
+    // O exigirPaciente (excluidoEm: null) do service barra primeiro, antes ate do trigger; a
+    // barreira REAL e de banco: o trigger compartilhado da Task 1 nega INSERT do praxis_app em
+    // paciente anonimizado mesmo que o codigo falhe. Aqui se prova o caminho da rota.
+    const p = await novoPaciente(a);
+    await com(
+      a.token,
+      http().post(`/pacientes/${p}/excluir`).send({ confirmacao: 'EXCLUIR' }),
+    ).expect(200);
+    const res = await registrar(a, p, { realizadaEm: hoje() }).expect(404);
+    expect((res.body as { message: string }).message).toBe(
+      'Paciente nao encontrado',
+    );
+    const qtd = await app
+      .get(TenantPrismaService)
+      .runComoUsuario(a, (tx) =>
+        tx.sessaoManual.count({ where: { pacienteId: p } }),
+      );
+    expect(qtd).toBe(0);
   });
 
   it('senha provisoria = 403 em toda rota nova', async () => {
@@ -198,7 +228,7 @@ describe('POST /pacientes/:id/sessoes-manuais', () => {
     const t = (login.body as { token: string }).token;
     const pc = await novoPaciente(clinicaC);
     await registrar({ ...clinicaC, token: t }, pc, {
-      realizadaEm: '2026-12-20',
+      realizadaEm: diasAtras(9),
     }).expect(403);
     await apagar({ ...clinicaC, token: t }, pc, randomUUID()).expect(403);
     await ajustar(t, { retornoDias: 30 }).expect(403);
@@ -207,7 +237,7 @@ describe('POST /pacientes/:id/sessoes-manuais', () => {
 
 describe('DELETE /pacientes/:id/sessoes-manuais/:id', () => {
   it('apaga a propria sessao (204 vazio) e audita; depois a linha some', async () => {
-    const reg = await registrar(a, pa, { realizadaEm: '2026-12-05' }).expect(
+    const reg = await registrar(a, pa, { realizadaEm: diasAtras(3) }).expect(
       201,
     );
     const id = (reg.body as { id: string }).id;
@@ -222,7 +252,7 @@ describe('DELETE /pacientes/:id/sessoes-manuais/:id', () => {
   });
 
   it('id inexistente, id alheio e id de outro paciente = MESMO 404, sem apagar nada', async () => {
-    const reg = await registrar(b, pb, { realizadaEm: '2026-12-06' }).expect(
+    const reg = await registrar(b, pb, { realizadaEm: diasAtras(4) }).expect(
       201,
     );
     const sessaoB = (reg.body as { id: string }).id;
@@ -246,7 +276,7 @@ describe('DELETE /pacientes/:id/sessoes-manuais/:id', () => {
   });
 
   it('sem token = 401', async () => {
-    await registrar(undefined, pa, { realizadaEm: '2026-12-05' }).expect(401);
+    await registrar(undefined, pa, { realizadaEm: diasAtras(1) }).expect(401);
     await apagar(undefined, pa, randomUUID()).expect(401);
     await ajustar(undefined, { retornoDias: 30 }).expect(401);
   });

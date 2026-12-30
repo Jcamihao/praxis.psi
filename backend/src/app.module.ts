@@ -6,6 +6,7 @@ import { ConviteConsentimentoModule } from './convite-consentimento/convite-cons
 import { CriptografiaModule } from './criptografia/criptografia.module';
 import { DocumentosModule } from './documentos/documentos.module';
 import { EquipeModule } from './equipe/equipe.module';
+import { FichaModule } from './ficha/ficha.module';
 import { GeracaoIaModule } from './geracao-ia/geracao-ia.module';
 import { IaModule } from './ia/ia.module';
 import { LimiteTentativasModule } from './limite-tentativas/limite-tentativas.module';
@@ -35,6 +36,7 @@ import { AgendaGoogleModule } from './agenda-google/agenda-google.module';
     TransferenciasModule,
     AgendaGoogleModule,
     RetornosModule,
+    FichaModule,
   ],
   controllers: [SaudeController],
 })

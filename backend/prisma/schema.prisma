@@ -88,6 +88,7 @@ model Paciente {
   documentos          Documento[]
   compromissos        Compromisso[]
   sessoesManuais      SessaoManual[]
+  pendencias          Pendencia[]
 
   // Alvo das FKs compostas das filhas (sessao, documento...): inclui o dono.
   @@unique([id, psicologoId, clinicaId])
@@ -351,6 +352,33 @@ model SessaoManual {
 
   // A lista de retornos: sessoes mais recentes primeiro. Sem unique: um paciente pode ter N.
   @@index([clinicaId, psicologoId, pacienteId, realizadaEm(sort: Desc)])
+}
+
+// Ficha de evolucao (item 82): combinados com o paciente e pendencias do psicologo, numa tabela
+// so com `tipo`. `textoCifrado` e dado clinico CIFRADO por clinica (AAD =
+// Pendencia|textoCifrado|id|psicologoId, mesmo caminho do PassaporteResposta); o id nasce no
+// app porque entra no AAD. Texto IMUTAVEL: o praxis_app so tem UPDATE de (estado, concluidoEm)
+// -- erro de digitacao se resolve criando outro item, nada se apaga (sem DELETE para o app).
+// Transicao so num sentido (ABERTO -> CONCLUIDO com concluidoEm): trigger no banco, nao aqui.
+// CHECKs de tipo/estado e a coerencia estado <=> concluidoEm vivem so na migration. `dataAlvo`
+// e data pura gravada em meia-noite UTC (mesma regula dia-UTC de Retornos).
+model Pendencia {
+  id           String    @id
+  clinicaId    String
+  psicologoId  String
+  pacienteId   String
+  paciente     Paciente  @relation(fields: [pacienteId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  tipo         String
+  textoCifrado String
+  dataAlvo     DateTime?
+  estado       String    @default("ABERTO")
+  concluidoEm  DateTime?
+  criadoEm     DateTime  @default(now())
+
+  // Alvo de FK futura (mesmo padrao dos irmaos); inclui o dono.
+  @@unique([id, psicologoId, clinicaId])
+  // A lista da ficha: abertas por dataAlvo no app, criadoEm decide o resto; inclui o dono.
+  @@index([clinicaId, psicologoId, pacienteId, estado, criadoEm])
 }
 
 // Transferencia de pacientes (item 67): pedido do ADMIN, aceite do DESTINO, lotes executados pelo

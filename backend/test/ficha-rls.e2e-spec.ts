@@ -212,6 +212,15 @@ describe('Pendencia: estrutura no banco', () => {
       'pendencia_update_estado_proprio',
     ]);
 
+    // A WITH CHECK da insert (revisao da Task 1, migration 20261230120000): so nasce ABERTO
+    // sem data. Presa pelo SQL armazenado (forma normalizada do pg_get_expr), nao so pelo nome.
+    const insPol = await owner.$queryRaw<{ chk: string }[]>`
+      SELECT pg_get_expr(polwithcheck, polrelid) AS chk FROM pg_policy
+      WHERE polrelid = '"Pendencia"'::regclass
+        AND polname = 'pendencia_insert_proprio'`;
+    expect(insPol[0].chk).toContain(`(estado = 'ABERTO'::text)`);
+    expect(insPol[0].chk).toContain('("concluidoEm" IS NULL)');
+
     const trg = await owner.$queryRaw<{ tgname: string }[]>`
       SELECT t.tgname FROM pg_trigger t
       JOIN pg_class c ON c.oid = t.tgrelid
@@ -505,28 +514,39 @@ describe('Pendencia: maquina de estados (trigger pendencia_estado_transicao)', (
   });
 });
 
-describe('Pendencia: CHECKs de entrada', () => {
-  it('tipo e estado desconhecidos sao recusados pelos CHECKs', async () => {
+describe('Pendencia: INSERT nasce so ABERTO (policy) com CHECKs de backstop', () => {
+  it('tipo desconhecido (linha coerente) e recusado pelo CHECK de tipo', async () => {
     await expect(
       inserirPendencia(psiA, { pacienteId: pacienteA, tipo: 'FOFOCA' }),
     ).rejects.toThrow(/tipo_check|check constraint/i);
-    await expect(
-      inserirPendencia(psiA, { pacienteId: pacienteA, estado: 'PAUSADO' }),
-    ).rejects.toThrow(/estado_check|check constraint/i);
   });
 
-  it('coerencia: CONCLUIDO sem concluidoEm e ABERTO com concluidoEm sao recusados no INSERT', async () => {
+  it('a policy fecha o INSERT em estado: CONCLUIDO+data (o buraco da revisao), CONCLUIDO sem data, estado estranho e ABERTO com data dao row-level security', async () => {
+    // A WITH CHECK da pendencia_insert_proprio (migration 20261230120000) roda ANTES dos
+    // CHECKs e da trigger (que e de UPDATE): recusa ate o CONCLUIDO+data coerente, que o
+    // CHECK bicondicional deixaria passar. Os CHECKs de estado/concluidoEm seguem como
+    // backstop (nomes presos no teste estrutural); aqui a recusa e SEMPRE por RLS.
+    await expect(
+      inserirPendencia(psiA, {
+        pacienteId: pacienteA,
+        estado: 'CONCLUIDO',
+        concluidoEm: new Date(),
+      }),
+    ).rejects.toThrow(/row-level security/i);
     await expect(
       inserirPendencia(psiA, { pacienteId: pacienteA, estado: 'CONCLUIDO' }),
-    ).rejects.toThrow(/concluidoEm_check|check constraint/i);
+    ).rejects.toThrow(/row-level security/i);
+    await expect(
+      inserirPendencia(psiA, { pacienteId: pacienteA, estado: 'PAUSADO' }),
+    ).rejects.toThrow(/row-level security/i);
     await expect(
       inserirPendencia(psiA, {
         pacienteId: pacienteA,
         estado: 'ABERTO',
         concluidoEm: new Date(),
       }),
-    ).rejects.toThrow(/concluidoEm_check|check constraint/i);
-    // o caminho certo no INSERT (nasce ABERTO, sem data) segue ok
+    ).rejects.toThrow(/row-level security/i);
+    // regressao: o caminho certo no INSERT (nasce ABERTO, sem data) segue ok
     const id = randomUUID();
     await inserirPendencia(psiA, { pacienteId: pacienteA, id });
     expect(await lerPendencia(psiA, id)).toEqual([
@@ -590,12 +610,16 @@ describe('Pendencia: policies do dono (praxis_owner)', () => {
   });
 
   it('dono com app.limpeza_de_teste = 1 ve a clinica, transiciona sob a trigger e apaga; INSERT nao tem policy (RLS)', async () => {
+    // Fixture propria: este teste CONCLUI e APAGA a linha, entao nao toca na pendenciaA
+    // (outras leituras do arquivo dependem dela ABERTA).
+    const id = randomUUID();
+    await inserirPendencia(psiA, { pacienteId: pacienteA, id });
     const vistos = await comoDono(
       psiA,
       '1',
       (tx) => tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Pendencia"`,
     );
-    expect(vistos.map((x) => x.id)).toContain(pendenciaA);
+    expect(vistos.map((x) => x.id)).toContain(id);
 
     // Nao existe policy de INSERT do dono (o app e quem cria): sem psicologo no contexto,
     // nem insert_proprio casa, e a flag nao abre INSERT -- recusa por RLS.
@@ -615,7 +639,7 @@ describe('Pendencia: policies do dono (praxis_owner)', () => {
         psiA,
         '1',
         (tx) =>
-          tx.$executeRaw`UPDATE "Pendencia" SET "estado" = 'CONCLUIDO', "concluidoEm" = now() WHERE "id" = ${pendenciaA}`,
+          tx.$executeRaw`UPDATE "Pendencia" SET "estado" = 'CONCLUIDO', "concluidoEm" = now() WHERE "id" = ${id}`,
       ),
     ).toBe(1);
 
@@ -624,12 +648,9 @@ describe('Pendencia: policies do dono (praxis_owner)', () => {
       await comoDono(
         psiA,
         '1',
-        (tx) =>
-          tx.$executeRaw`DELETE FROM "Pendencia" WHERE "id" = ${pendenciaA}`,
+        (tx) => tx.$executeRaw`DELETE FROM "Pendencia" WHERE "id" = ${id}`,
       ),
     ).toBe(1);
-    expect((await verPendencias(psiA)).map((x) => x.id)).not.toContain(
-      pendenciaA,
-    );
+    expect((await verPendencias(psiA)).map((x) => x.id)).not.toContain(id);
   });
 });

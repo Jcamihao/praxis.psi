@@ -28,7 +28,11 @@ describe('SegurancaPage', () => {
     expect(el().querySelector('h1')?.textContent?.trim()).toBe(
       'Como o praxis.psi protege os dados',
     );
-    expect(el().textContent).toContain('Atualizado em 13/11/2026');
+    // A data exibida e a do conteudo (derivada igual a seguranca.page.ts; data fixa aqui
+    // quebrava a cada atualizacao do conteudo).
+    expect(el().textContent).toContain(
+      `Atualizado em ${CONTEUDO_SEGURANCA.atualizadoEm.split('-').reverse().join('/')}`,
+    );
   });
 
   it('usa titulo de aba "Segurança e privacidade"', () => {

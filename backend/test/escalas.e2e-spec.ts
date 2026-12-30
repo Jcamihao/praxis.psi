@@ -585,7 +585,7 @@ describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () =>
         alertaAutolesao: true,
         estado: 'VIGENTE',
         invalidadoEm: null,
-        criadoEm: hoje(),
+        criadoEm: expect.any(String) as string,
       },
       {
         id: gad.id,
@@ -596,7 +596,7 @@ describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () =>
         alertaAutolesao: false,
         estado: 'VIGENTE',
         invalidadoEm: null,
-        criadoEm: hoje(),
+        criadoEm: expect.any(String) as string,
       },
       {
         id: zero.id,
@@ -607,9 +607,16 @@ describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () =>
         alertaAutolesao: false,
         estado: 'VIGENTE',
         invalidadoEm: null,
-        criadoEm: hoje(),
+        criadoEm: expect.any(String) as string,
       },
     ]);
+    // o carimbo nao e' previsivel (timestamp real), mas o PADRAO e': ISO completo, igual ao
+    // resto do prontuario — data truncada aqui é regressao de shape (revisao da Task 3).
+    for (const ponto of res.body as Ponto[]) {
+      expect(ponto.criadoEm).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+      );
+    }
     const varrido = JSON.stringify(res.body);
     expect(varrido).not.toContain('"respostas"');
     expect(varrido).not.toContain(JSON.stringify(RESPOSTAS_GRAVE));
@@ -624,8 +631,11 @@ describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () =>
         corpoEscala('PHQ9', [1, 1, 1, 1, 1, 1, 1, 1, 0]),
       ).expect(201)
     ).body as Registrada;
-    await invalidar(a, p, r.id).expect(200);
-
+    const saida = (await invalidar(a, p, r.id).expect(200)).body as {
+      id: string;
+      estado: string;
+      invalidadoEm: string;
+    };
     const res = await serieDe(a, p).expect(200);
     const serie = res.body as Ponto[];
     expect(serie).toHaveLength(1);
@@ -634,7 +644,7 @@ describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () =>
       total: 8,
       severidade: 'LEVE',
       estado: 'INVALIDADA',
-      invalidadoEm: hoje(),
+      invalidadoEm: saida.invalidadoEm,
     });
   });
 
@@ -743,7 +753,9 @@ describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () =>
     const c1 = (await linhaEscala(a, r1.id))!.conteudoCifrado;
     const c2 = (await linhaEscala(a, r2.id))!.conteudoCifrado;
     // o praxis_app nao pode escrever conteudoCifrado (permissao de coluna): a troca vai de
-    // owner, sob a policy dono_update — mesmo molde do teste de AAD de Documentos. r1 fica
+    // OWNER (dono da tabela, escreve qualquer coluna), aberta pela policy update_estado_proprio,
+    // que vale para todos os papeis e so pede linha VIGENTE no contexto da clinica — mesmo
+    // molde do teste de AAD de Documentos. r1 fica
     // com o cifrado de r2, que so abre com o AAD de r2: a leitura da serie tem de cair.
     const troca = (id: string, blob: string) =>
       comoOwner(

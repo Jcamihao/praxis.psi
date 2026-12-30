@@ -603,7 +603,7 @@ describe('serie — linha do tempo do grafico da ficha (spec §6)', () => {
         alertaAutolesao: true,
         estado: 'VIGENTE',
         invalidadoEm: null,
-        criadoEm: '2026-12-07',
+        criadoEm: '2026-12-07T00:00:00.000Z',
       },
     ]);
     expect(auditoria.registrar).not.toHaveBeenCalled();
@@ -665,13 +665,16 @@ describe('serie — linha do tempo do grafico da ficha (spec §6)', () => {
       severidade: 'MODERADAMENTE_GRAVE',
       alertaAutolesao: false,
       estado: 'INVALIDADA',
-      invalidadoEm: '2026-12-21',
+      invalidadoEm: '2026-12-21T10:00:00.000Z',
     });
     for (const s of serie) {
       expect(s.aplicadaEm).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-      expect(s.criadoEm).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      expect(s.criadoEm).toMatch(
+        /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/,
+      );
       expect(
-        s.invalidadoEm === null || /^\d{4}-\d{2}-\d{2}$/.test(s.invalidadoEm),
+        s.invalidadoEm === null ||
+          /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s.invalidadoEm),
       ).toBe(true);
     }
   });

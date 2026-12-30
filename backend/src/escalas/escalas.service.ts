@@ -123,11 +123,10 @@ export interface EscalaNaSerie {
 // e na ponta antiga — ver serie(). Mesma razao do TETO_LISTA da Ficha.
 const TETO_SERIE = 100;
 
-// Data pura AAAA-MM-DD no formato da ficha (mesmo helper de FichaService): o grafico nao
-// pode receber padrao diferente do resto do prontuario. aplicadaEm/criadoEm nunca sao null;
-// so invalidadoEm usa a variante que devolve null (linha VIGENTE).
+// Data pura AAAA-MM-DD apenas para aplicadaEm (dia de calendario, como nos documentos da
+// ficha). Os carimbos de tempo (criadoEm/invalidadoEm) saem em ISO completo, iguais ao
+// resto do prontuario (ficha.service listar e o 200 do invalidar desta feature).
 const dia = (d: Date) => d.toISOString().slice(0, 10);
-const diaOuNull = (d: Date | null) => (d ? dia(d) : null);
 
 // Escrita do PSICOLOGO (autenticado, runComoUsuario, auditoria na mesma transacao). UNICO
 // lugar que cifra escala: as respostas cifram numa coluna unica com AAD amarrado ao id (nascido
@@ -313,8 +312,8 @@ export class EscalasService {
       severidade: faixaDe(instrumento, total),
       alertaAutolesao: alertaDe(instrumento, respostas),
       estado: l.estado as 'VIGENTE' | 'INVALIDADA',
-      invalidadoEm: diaOuNull(l.invalidadoEm),
-      criadoEm: dia(l.criadoEm),
+      invalidadoEm: l.invalidadoEm ? l.invalidadoEm.toISOString() : null,
+      criadoEm: l.criadoEm.toISOString(),
     };
   }
 

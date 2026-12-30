@@ -470,22 +470,24 @@ describe('teto de 100 na lista', () => {
     const u = await novaClinica();
     const p = await novoPaciente(u);
     const cripto = app.get(CriptografiaService);
+    // criadoEm EXPLICITO e crescente: a ordem do teto fica deterministica e o teste pode
+    // NOMEAR quais ids entram (sem isso, empate em criadoEm nao tem ordem garantida).
+    const base = Date.UTC(2026, 0, 1);
+    const ids = Array.from({ length: 101 }, () => randomUUID());
     await app.get(TenantPrismaService).runComoUsuario(u, async (tx) => {
-      const dados = Array.from({ length: 101 }, () => {
-        const id = randomUUID();
-        return {
-          id,
-          clinicaId: u.clinicaId,
-          psicologoId: u.psicologoId,
-          pacienteId: p,
-          tipo: 'PENDENCIA',
-          textoCifrado: cripto.cifrar(
-            u.clinicaId,
-            'item do teto',
-            aadDe('Pendencia', 'textoCifrado', id, u.psicologoId),
-          ),
-        };
-      });
+      const dados = ids.map((id, i) => ({
+        id,
+        clinicaId: u.clinicaId,
+        psicologoId: u.psicologoId,
+        pacienteId: p,
+        tipo: 'PENDENCIA',
+        textoCifrado: cripto.cifrar(
+          u.clinicaId,
+          'item do teto',
+          aadDe('Pendencia', 'textoCifrado', id, u.psicologoId),
+        ),
+        criadoEm: new Date(base + i * 1000),
+      }));
       await tx.pendencia.createMany({ data: dados });
     });
     const abertas = (await listarP(u, p).expect(200)).body as Item[];
@@ -493,9 +495,13 @@ describe('teto de 100 na lista', () => {
     const todas = (await listarP(u, p, 'TODAS').expect(200)).body as Item[];
     expect(todas).toHaveLength(100);
     expect(todas.every((i) => i.texto === 'item do teto')).toBe(true);
-    // panorama tem teto PROPRIO: das 101 abertas, as 50 primeiras (spec 5).
+    // panorama tem teto PROPRIO: das 101 abertas, as 50 primeiras (spec 5) — com os ids das
+    // pontas NOMEADOS: a 1a e a 50a mais antigas (criadoEm asc); a 51a fica de fora.
     const pano = (await panorama(u, p).expect(200)).body as Panorama;
     expect(pano.pendenciasAbertas).toHaveLength(50);
+    expect(pano.pendenciasAbertas[0].id).toBe(ids[0]);
+    expect(pano.pendenciasAbertas[49].id).toBe(ids[49]);
+    expect(pano.pendenciasAbertas.map((i) => i.id)).toEqual(ids.slice(0, 50));
     expect(pano.ultimaEvolucao).toBeNull();
     expect(await qtdPendencias(u, p)).toBe(101);
   }, 30_000);
@@ -693,6 +699,54 @@ describe('GET /pacientes/:pacienteId/panorama', () => {
     expect(t).not.toContain('palavra-final-longa');
     expect(t).not.toContain('…');
     expect(t).not.toContain('...');
+  });
+
+  it('evolucao aprovada SEM dataSessao: e a ultima quando so ela existe (dataSessao null) e NUNCA encobre uma com data (NULLS LAST)', async () => {
+    const p = await novoPaciente(a);
+    await conceder(a, p);
+    // So a sem data existe: ela e a ultima, com dataSessao null no corpo.
+    const semData = await evolucaoAprovada(a, p, 'evolucao sem data de sessao');
+    let corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    expect(corpo.ultimaEvolucao!.id).toBe(semData);
+    expect(corpo.ultimaEvolucao!.dataSessao).toBeNull();
+
+    // Chega uma COM data, aprovada DEPOIS: NULLS LAST manda a com data para a frente,
+    // mesmo a sem data sendo mais nova no atualizadoEm.
+    const comData = await evolucaoAprovada(a, p, 'evolucao com data', hoje());
+    corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    expect(corpo.ultimaEvolucao!.id).toBe(comData);
+    expect(corpo.ultimaEvolucao!.dataSessao).toBe(hoje());
+  });
+
+  it('duas aprovadas com a MESMA dataSessao: o empate e decidido por atualizadoEm (a mais recente vence)', async () => {
+    const p = await novoPaciente(a);
+    await conceder(a, p);
+    const ontem = diasAtras(1);
+    const primeira = await evolucaoAprovada(a, p, 'primeira do dia', ontem);
+    // Pequena espera: atualizadoEm tem resolucao de milissegundos e dois POSTs seguidos
+    // podem cair no mesmo ms (o desempate deixaria de ser verificavel).
+    await new Promise((r) => setTimeout(r, 20));
+    const segunda = await evolucaoAprovada(a, p, 'segunda do dia', ontem);
+    const corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    expect(corpo.ultimaEvolucao!.id).toBe(segunda);
+    expect(corpo.ultimaEvolucao!.trecho).toBe('segunda do dia');
+
+    // Prova de que foi o atualizadoEm (e nao a ordem de chegada da query): as duas linhas
+    // existem com a MESMA dataSessao e a segunda tem atualizadoEm maior no banco.
+    const [l1, l2] = await app
+      .get(TenantPrismaService)
+      .runComoUsuario(a, (tx) =>
+        tx.documento.findMany({
+          where: { id: { in: [primeira, segunda] } },
+          select: { id: true, dataSessao: true, atualizadoEm: true },
+        }),
+      );
+    const d1 = l1.id === primeira ? l1 : l2;
+    const d2 = l1.id === segunda ? l1 : l2;
+    expect(d1.dataSessao).toEqual(d2.dataSessao);
+    expect(d2.atualizadoEm.getTime()).toBeGreaterThan(
+      d1.atualizadoEm.getTime(),
+    );
   });
 
   it('leitura SEM auditoria: panorama nao acresce nenhuma linha de trilha e o texto da evolucao nunca na trilha', async () => {

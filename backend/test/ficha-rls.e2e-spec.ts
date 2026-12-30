@@ -204,6 +204,9 @@ describe('Pendencia: estrutura no banco', () => {
       SELECT policyname FROM pg_policies
       WHERE tablename = 'Pendencia' ORDER BY policyname`;
     expect(p.map((x) => x.policyname)).toEqual([
+      // pendencia_anonimizar_update (20261231120000): so do dono, so com a flag da funcao
+      // de anonimizacao ligada dentro dela (LGPD, item 82).
+      'pendencia_anonimizar_update',
       'pendencia_dono_delete',
       'pendencia_dono_select',
       'pendencia_dono_update',

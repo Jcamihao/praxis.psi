@@ -569,6 +569,124 @@ describe('GET /pacientes/:id/exportar: sessoes manuais (item 81)', () => {
   });
 });
 
+// Ficha de Evolucao (item 82): combinados e pendencias sao dado clinico CIFRADO por clinica.
+// Entram no arquivo como `pendencias` decifradas — mesmo tratamento dos documentos e das
+// respostas do passaporte (fail-closed, mesmo teto por lista, mesma transacao).
+describe('GET /pacientes/:id/exportar: pendencias (item 82)', () => {
+  const hoje = () => new Date().toISOString().slice(0, 10);
+  const NOME_U = 'Ana Luíza da Conceição ✓';
+  const COMB = 'Retomar respiração guiada — revisão ✓ semana que vem';
+  const PEND = 'Ligar para a escola — ação ✓';
+  const ALHEIA = 'PENDENCIA-DE-OUTRO-PACIENTE-82';
+
+  type Exportado = {
+    paciente: { nome: string };
+    pendencias: {
+      tipo: string;
+      texto: string;
+      dataAlvo: string | null;
+      estado: string;
+      concluidoEm: string | null;
+      criadoEm: string;
+    }[];
+  };
+
+  const criarPendencia = (u: Usuario, pid: string, corpoC: object) =>
+    com(u.token, http().post(`/pacientes/${pid}/pendencias`)).send(corpoC);
+
+  async function pacienteUnicode(u: Usuario) {
+    const r = await com(u.token, http().post('/pacientes'))
+      .send({ nome: NOME_U })
+      .expect(201);
+    return corpo<{ id: string }>(r).id;
+  }
+
+  it('pendencias decifradas no arquivo (unicode preservado), com tipo, estado e datas ISO; sem chave cifrada', async () => {
+    const dono = await novaClinica(email('pend82'));
+    const pid = await pacienteUnicode(dono);
+    const criado = corpo<{ id: string }>(
+      await criarPendencia(dono, pid, {
+        tipo: 'COMBINADO',
+        texto: COMB,
+        dataAlvo: hoje(),
+      }).expect(201),
+    );
+    const concluida = corpo<{ id: string }>(
+      await criarPendencia(dono, pid, {
+        tipo: 'PENDENCIA',
+        texto: PEND,
+      }).expect(201),
+    );
+    await com(
+      dono.token,
+      http().post(`/pacientes/${pid}/pendencias/${concluida.id}/concluir`),
+    ).expect(200);
+
+    const r = await exportar(dono, pid).expect(200);
+    const d = corpo<Exportado>(r);
+    expect(d.paciente.nome).toBe(NOME_U);
+
+    expect(d.pendencias).toHaveLength(2);
+    expect(Object.keys(d.pendencias[0]).sort()).toEqual([
+      'concluidoEm',
+      'criadoEm',
+      'dataAlvo',
+      'estado',
+      'texto',
+      'tipo',
+    ]);
+    const porTexto = new Map(d.pendencias.map((x) => [x.texto, x]));
+    // Os textos voltam DECIFRADOS, byte a byte (acentos e simbolo preservados).
+    const comb = porTexto.get(COMB)!;
+    expect(comb).toMatchObject({
+      tipo: 'COMBINADO',
+      estado: 'ABERTO',
+      dataAlvo: `${hoje()}T00:00:00.000Z`,
+      concluidoEm: null,
+    });
+    const pend = porTexto.get(PEND)!;
+    expect(pend).toMatchObject({
+      tipo: 'PENDENCIA',
+      estado: 'CONCLUIDO',
+      dataAlvo: null,
+    });
+    expect(pend.concluidoEm).not.toBeNull();
+    for (const x of d.pendencias) {
+      expect(new Date(x.criadoEm).toISOString()).toBe(x.criadoEm);
+      if (x.concluidoEm)
+        expect(new Date(x.concluidoEm).toISOString()).toBe(x.concluidoEm);
+    }
+    expect(r.text).not.toMatch(/token|hash|Cifrado/i);
+    expect(criado.id).toBeTruthy();
+  });
+
+  it('paciente sem pendencia: a chave existe e vem vazia', async () => {
+    const dono = await novaClinica(email('pend82vazio'));
+    const pid = await criarPaciente(dono);
+    const d = corpo<Exportado>(await exportar(dono, pid).expect(200));
+    expect(d.pendencias).toEqual([]);
+  });
+
+  it('pendencias de OUTRO paciente do mesmo psicologo ficam fora do arquivo', async () => {
+    const dono = await novaClinica(email('pend82viz'));
+    const a = await criarPaciente(dono);
+    const b = await criarPaciente(dono);
+    await criarPendencia(dono, a, {
+      tipo: 'PENDENCIA',
+      texto: 'aberta do A',
+    }).expect(201);
+    await criarPendencia(dono, b, {
+      tipo: 'PENDENCIA',
+      texto: ALHEIA,
+    }).expect(201);
+    const r = await exportar(dono, a).expect(200);
+    expect(r.text).not.toContain(ALHEIA);
+    const d = corpo<Exportado>(r);
+    expect(d.pendencias).toHaveLength(1);
+    expect(d.pendencias[0].texto).toBe('aberta do A');
+  });
+});
+
 describe('GET /pacientes/:id/exportar: limite por psicologo', () => {
   it('10 por hora por psicologo: a 11a = 429 com Retry-After; a leitura normal do paciente segue 200', async () => {
     const dono = await novaClinica(email('limite'));

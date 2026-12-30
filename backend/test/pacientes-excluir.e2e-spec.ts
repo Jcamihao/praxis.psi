@@ -36,6 +36,8 @@ const CLINICO_RASCUNHO = 'TEXTO-CLINICO-RASCUNHO-ORIGINAL';
 const CLINICO_APROVADO = 'TEXTO-CLINICO-APROVADO-ORIGINAL';
 const PASSA_TRAZER = 'TEXTO-PASSAPORTE-TRAZER-ORIGINAL';
 const PASSA_SEMANA = 'TEXTO-PASSAPORTE-SEMANA-ORIGINAL';
+const PEND_TEXTO = 'TEXTO-PENDENCIA-ORIGINAL-82';
+const COMB_TEXTO = 'TEXTO-COMBINADO-ORIGINAL-82';
 const TOMB_NOME = 'Paciente excluido';
 const TOMB_CONTEUDO = 'Conteudo excluido a pedido (LGPD)';
 // Nada disto pode sobrar em nenhuma coluna decifrada depois da exclusao.
@@ -48,6 +50,8 @@ const PROIBIDOS = [
   CLINICO_APROVADO,
   PASSA_TRAZER,
   PASSA_SEMANA,
+  PEND_TEXTO,
+  COMB_TEXTO,
 ];
 
 type Usuario = { clinicaId: string; psicologoId: string; token: string };
@@ -142,6 +146,9 @@ const lerTudo = (u: Usuario, pid?: string) =>
       sessoesManuais: await tx.sessaoManual.findMany({
         where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
       }),
+      pendencias: await tx.pendencia.findMany({
+        where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
+      }),
       exclusoes: await tx.auditoria.findMany({
         where: { psicologoId: u.psicologoId, acao: 'EXCLUIU' },
       }),
@@ -187,6 +194,9 @@ function decifrarTudo(u: Usuario, t: Linhas): string[] {
     ] as const) {
       d(r[c], aadDe('PassaporteResposta', c, r.id, u.psicologoId));
     }
+  }
+  for (const p of t.pendencias) {
+    d(p.textoCifrado, aadDe('Pendencia', 'textoCifrado', p.id, u.psicologoId));
   }
   return claros;
 }
@@ -748,6 +758,101 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     expect(t.exclusoes).toHaveLength(1);
   });
 
+  // Ficha de Evolucao (item 82): o texto cifrado de cada Pendencia vira tombstone (funcao irma
+  // anonimizar_pendencia, mesma transacao). estado/concluidoEm/dataAlvo/criadoEm SAO metadado
+  // nao clinico e ficam INTACTOS (igual Documento: o conteudo morre, o registro fica).
+  it('pendencias: texto vira tombstone, estado e datas preservados, POST novo e 404 e a trilha segue intacta', async () => {
+    const diaUtc = (x: Date) => x.toISOString().slice(0, 10);
+    const dono = await novaClinica(email('pend-exc'));
+    const pid = corpo<{ id: string }>(
+      await com(dono.token, http().post('/pacientes'))
+        .send({ nome: NOME, nascimento: NASC, telefone: TEL, email: EMAIL_PAC })
+        .expect(201),
+    ).id;
+
+    const criado = corpo<{ id: string }>(
+      await com(dono.token, http().post(`/pacientes/${pid}/pendencias`))
+        .send({
+          tipo: 'PENDENCIA',
+          texto: PEND_TEXTO,
+          dataAlvo: diaUtc(new Date()),
+        })
+        .expect(201),
+    );
+    const combinado = corpo<{ id: string }>(
+      await com(dono.token, http().post(`/pacientes/${pid}/pendencias`))
+        .send({ tipo: 'COMBINADO', texto: COMB_TEXTO })
+        .expect(201),
+    );
+    const done = corpo<{ concluidoEm: string }>(
+      await com(
+        dono.token,
+        http().post(`/pacientes/${pid}/pendencias/${combinado.id}/concluir`),
+      ).expect(200),
+    );
+
+    const antes = await lerTudo(dono, pid);
+    expect(antes.pendencias).toHaveLength(2);
+
+    await excluir(dono, pid).expect(200);
+    const t = await lerTudo(dono, pid);
+
+    // MESMAS linhas: texto trocado por tombstone valido (o original nao decifra mais em lugar
+    // nenhum) e estado/datas idênticos aos de antes.
+    expect(t.pendencias).toHaveLength(2);
+    for (const p of t.pendencias) {
+      expect(
+        cripto.decifrar(
+          dono.clinicaId,
+          p.textoCifrado,
+          aadDe('Pendencia', 'textoCifrado', p.id, dono.psicologoId),
+        ),
+      ).toBe(TOMB_CONTEUDO);
+      const antesLinha = antes.pendencias.find((x) => x.id === p.id)!;
+      // So o cifrado mudou: TUDO o mais (estado, datas, dono) e linha por linha igual.
+      expect(p.textoCifrado).not.toBe(antesLinha.textoCifrado);
+      const semTexto = (x: typeof p) => {
+        const copia: Record<string, unknown> = { ...x };
+        delete copia.textoCifrado;
+        return copia;
+      };
+      expect(semTexto(p)).toEqual(semTexto(antesLinha));
+    }
+    const pend = t.pendencias.find((x) => x.id === criado.id)!;
+    expect(pend).toMatchObject({ estado: 'ABERTO', concluidoEm: null });
+    expect(pend.dataAlvo).toEqual(
+      antes.pendencias.find((x) => x.id === criado.id)!.dataAlvo,
+    );
+    const comb = t.pendencias.find((x) => x.id === combinado.id)!;
+    expect(comb.estado).toBe('CONCLUIDO');
+    expect(comb.concluidoEm).toEqual(new Date(done.concluidoEm));
+
+    // POST novo no anonimizado: o MESMO 404 do inexistente e zero linha nova (o service barra;
+    // a barreira real de INSERT e o trigger pendencia_paciente_excluido, coberto no ficha-rls).
+    const corpoValido = { tipo: 'COMBINADO', texto: 'novo item apos excluir' };
+    const novo = await com(
+      dono.token,
+      http().post(`/pacientes/${pid}/pendencias`),
+    )
+      .send(corpoValido)
+      .expect(404);
+    const deInexistente = await com(
+      dono.token,
+      http().post(`/pacientes/${randomUUID()}/pendencias`),
+    )
+      .send(corpoValido)
+      .expect(404);
+    expect(novo.body).toEqual(deInexistente.body);
+    expect((await lerTudo(dono, pid)).pendencias).toHaveLength(2);
+
+    // Nenhum texto original sobra em nenhuma coluna decifrada + trilha intacta (1 EXCLUIU).
+    const claros = decifrarTudo(dono, t).join('\n');
+    for (const proibido of PROIBIDOS) {
+      expect(claros).not.toContain(proibido);
+    }
+    expect(t.exclusoes).toHaveLength(1);
+  });
+
   // SessaoManual (item 81, spec 8): metadado de datas em claro — sobrevive a anonimizacao
   // INTACTO ao lado do tombstone (igual Compromisso: datas nao identificam sem o paciente) e
   // POST novo no anonimizado e o MESMO 404 (o service barra; a barreira real e o trigger de
@@ -812,7 +917,13 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
   it('falha no meio (auditoria cai depois da funcao): 500 e TUDO intacto', async () => {
     const dono = await novaClinica(email('dono8'));
     const p = await pacienteComHistorico(dono);
+    // Pendencia no mesmo paciente: prova que o rollback desfaz tambem a anonimizacao dela
+    // (a funcao irma roda na MESMA transacao, depois da do passaporte).
+    await com(dono.token, http().post(`/pacientes/${p.pid}/pendencias`))
+      .send({ tipo: 'PENDENCIA', texto: PEND_TEXTO })
+      .expect(201);
     const antes = await lerTudo(dono, p.pid);
+    expect(antes.pendencias).toHaveLength(1);
     jest
       .spyOn(app.get(AuditoriaService), 'registrar')
       .mockRejectedValueOnce(new Error('falha simulada'));
@@ -824,6 +935,8 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     expect(depois.pacientes[0]).toEqual(antes.pacientes[0]);
     expect(depois.documentos).toEqual(antes.documentos);
     expect(depois.geracoes).toEqual(antes.geracoes);
+    // Mesma cifra original (o texto clinico segue vivo: nada da anonimizacao pegou).
+    expect(depois.pendencias).toEqual(antes.pendencias);
     expect(depois.exclusoes).toHaveLength(0);
     await com(dono.token, http().get(`/pacientes/${p.pid}`)).expect(200);
     // E a exclusao, feita de novo, funciona.

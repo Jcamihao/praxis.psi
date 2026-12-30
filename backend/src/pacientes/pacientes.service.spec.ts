@@ -326,6 +326,7 @@ function montarExcluir(opcoes: {
   docs?: string[];
   geracoes?: string[];
   respostasPass?: string[];
+  pendencias?: string[];
   funcao?: () => Promise<unknown>;
 }) {
   process.env.PRAXIS_MASTER_KEY = '0123456789abcdef'.repeat(4);
@@ -348,6 +349,11 @@ function montarExcluir(opcoes: {
     passaporteResposta: {
       findMany: jest.fn(() =>
         Promise.resolve((opcoes.respostasPass ?? []).map((id) => ({ id }))),
+      ),
+    },
+    pendencia: {
+      findMany: jest.fn(() =>
+        Promise.resolve((opcoes.pendencias ?? []).map((id) => ({ id }))),
       ),
     },
     $queryRaw: jest.fn(
@@ -375,6 +381,7 @@ const DOC_A = randomUUID();
 const DOC_B = randomUUID();
 const GER_A = randomUUID();
 const PASSA_A = randomUUID();
+const PEND_A = randomUUID();
 
 describe('PacientesService.excluir', () => {
   it('filtra documentos e geracoes pelo token; 1 transacao', async () => {
@@ -508,6 +515,43 @@ describe('PacientesService.excluir', () => {
           PASSA_A,
           user.psicologoId,
         ),
+      ),
+    ).toThrow();
+  });
+
+  it('pendencia (item 82): filtra pelo dono e a funcao irma recebe o tombstone com o AAD da linha (3a chamada da transacao)', async () => {
+    const { tx, chamadaFuncao, service, cripto } = montarExcluir({
+      docs: [],
+      geracoes: [],
+      pendencias: [PEND_A],
+    });
+    await service.excluir(user, PID);
+    expect(tx.pendencia.findMany.mock.calls[0][0].where).toEqual({
+      pacienteId: PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    });
+    // 3a chamada = anonimizar_pendencia(id, {id: cifra}) na MESMA transacao, depois das irmas.
+    const [pacienteId, fichaJson] = chamadaFuncao.mock.calls[2] as [
+      string,
+      string,
+    ];
+    expect(pacienteId).toBe(PID);
+    const ficha = JSON.parse(fichaJson) as Record<string, string>;
+    expect(Object.keys(ficha)).toEqual([PEND_A]);
+    expect(
+      cripto.decifrar(
+        user.clinicaId,
+        ficha[PEND_A],
+        aadDe('Pendencia', 'textoCifrado', PEND_A, user.psicologoId),
+      ),
+    ).toBe('Conteudo excluido a pedido (LGPD)');
+    // O tombstone e vinculado a PROPRIA linha: com AAD de outro id nao decifra.
+    expect(() =>
+      cripto.decifrar(
+        user.clinicaId,
+        ficha[PEND_A],
+        aadDe('Pendencia', 'textoCifrado', DOC_A, user.psicologoId),
       ),
     ).toThrow();
   });
@@ -699,6 +743,7 @@ function montarExportar(
     convites?: object[];
     convitesPass?: object[];
     respostasPass?: object[];
+    pendencias?: object[];
     sessoesMan?: object[];
   } = {},
 ) {
@@ -732,6 +777,7 @@ function montarExportar(
     conviteConsentimento: { findMany: filtra(dados.convites) },
     passaporteConvite: { findMany: filtra(dados.convitesPass) },
     passaporteResposta: { findMany: filtra(dados.respostasPass) },
+    pendencia: { findMany: filtra(dados.pendencias) },
     sessaoManual: { findMany: filtra(dados.sessoesMan) },
   };
   const tenant = {
@@ -817,6 +863,8 @@ describe('PacientesService.exportar', () => {
         'documentos',
         'geradoEm',
         'paciente',
+        // item 82: combinados e pendencias decifrados no arquivo.
+        'pendencias',
         'respostasPassaporte',
         'sessoesManuais',
         'versao',
@@ -1108,6 +1156,96 @@ describe('PacientesService.exportar', () => {
         semana: 'dormi bem',
       },
     ]);
+  });
+
+  it('pendencia (item 82): filtra pelo dono; texto decifrado com o AAD da linha e estado/datas preservados', async () => {
+    const cripto = criptoDeTeste();
+    const id = randomUUID();
+    const linha = {
+      id,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      pacienteId: EXP_PID,
+      tipo: 'COMBINADO',
+      textoCifrado: cifrarAad(
+        cripto,
+        'respiracao guiada',
+        'Pendencia',
+        'textoCifrado',
+        id,
+      ),
+      dataAlvo: DATA_EXP,
+      estado: 'ABERTO',
+      concluidoEm: null,
+      criadoEm: DATA_EXP,
+    };
+    const outro = randomUUID();
+    const { service, tx } = montarExportar(cripto, {
+      pendencias: [
+        linha,
+        {
+          ...linha,
+          id: outro,
+          textoCifrado: 'fora',
+          pacienteId: EXP_OUTRO_PID,
+        },
+      ],
+    });
+    const r = await service.exportar(user, EXP_PID);
+    const dono = {
+      pacienteId: EXP_PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    };
+    expect(tx.pendencia.findMany.mock.calls[0][0].where).toEqual(dono);
+    // Linha de outro paciente filtrada pelo where; o texto sai DECIFRADO com o AAD da
+    // propria linha (mesmo caminho do gravador, FichaService) e as datas vao intactas.
+    expect(r.pendencias).toEqual([
+      {
+        tipo: 'COMBINADO',
+        texto: 'respiracao guiada',
+        dataAlvo: DATA_EXP,
+        estado: 'ABERTO',
+        concluidoEm: null,
+        criadoEm: DATA_EXP,
+      },
+    ]);
+  });
+
+  it('pendencia que nao decifra (cifrado de outra linha): 500, sem auditoria e sem o texto no log', async () => {
+    const cripto = criptoDeTeste();
+    const a = randomUUID();
+    const b = randomUUID();
+    const cifraB = cifrarAad(
+      cripto,
+      'segredo de B',
+      'Pendencia',
+      'textoCifrado',
+      b,
+    );
+    const quebrada = {
+      id: a,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      pacienteId: EXP_PID,
+      tipo: 'PENDENCIA',
+      textoCifrado: cifraB, // AAD da linha B no lugar do A: nao decifra (fail-closed).
+      dataAlvo: null,
+      estado: 'ABERTO',
+      concluidoEm: null,
+      criadoEm: DATA_EXP,
+    };
+    const { service, registrar } = montarExportar(cripto, {
+      pendencias: [quebrada],
+    });
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const erro = await service.exportar(user, EXP_PID).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(InternalServerErrorException);
+    expect(registrar).not.toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('segredo de B');
+    log.mockRestore();
   });
 
   it('resposta do passaporte que nao decifra (coluna trocada): 500, sem auditoria e sem o texto no log', async () => {

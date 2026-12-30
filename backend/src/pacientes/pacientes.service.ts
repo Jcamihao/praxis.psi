@@ -12,6 +12,7 @@ import {
   Prisma,
   type Documento,
   type Paciente,
+  type Pendencia,
   type PassaporteResposta,
 } from '@prisma/client';
 import type { UsuarioAutenticado } from '../auth/jwt-auth.guard';
@@ -49,7 +50,7 @@ const EXPORTACAO_GRANDE =
   'Paciente com historico grande demais para exportar de uma vez';
 // Texto fixo: o arquivo sai com dado clinico em claro. Sem palavras de segredo (o e2e confere).
 const AVISO_EXPORTACAO =
-  'Este arquivo contem dado clinico em claro, incluidas as respostas do passaporte do paciente. Guarde com seguranca e nao o envie por canal sem protecao.';
+  'Este arquivo contem dado clinico em claro, incluidas as respostas do passaporte do paciente e as pendencias e combinados da ficha. Guarde com seguranca e nao o envie por canal sem protecao.';
 // SQLSTATE e codigo da funcao: P0002 = no_data_found; 22023 = tombstone faltando (corrida).
 const SQL_NAO_ENCONTRADO = 'P0002';
 const SQL_TOMBSTONE_AUSENTE = '22023';
@@ -219,6 +220,14 @@ export class PacientesService {
         orderBy: { respondidoEm: 'asc' },
         take: TETO_EXPORTACAO + 1,
       });
+      // Ficha de Evolucao (item 82): combinados e pendencias decifrados, iguais ao tratamento
+      // dos documentos (fail-closed). Ordem da lista por criadoEm asc (as ABERTAS/CONCLUIDAS
+      // vem marcadas no `estado`; a tela do front decide a ordem de mostrar).
+      const pendencias = await tx.pendencia.findMany({
+        where: dono,
+        orderBy: { criadoEm: 'asc' },
+        take: TETO_EXPORTACAO + 1,
+      });
       // SessaoManual (item 81): metadado de datas em claro (nada cifrado, mesmo regime do
       // restante). Sai no MESMO formato ISO que o POST devolve (meia-noite UTC).
       const sessoesManuais = await tx.sessaoManual.findMany({
@@ -233,6 +242,7 @@ export class PacientesService {
         convites.length > TETO_EXPORTACAO ||
         convitesPassaporte.length > TETO_EXPORTACAO ||
         respostasPassaporte.length > TETO_EXPORTACAO ||
+        pendencias.length > TETO_EXPORTACAO ||
         sessoesManuais.length > TETO_EXPORTACAO
       ) {
         throw new PayloadTooLargeException(EXPORTACAO_GRANDE);
@@ -290,6 +300,16 @@ export class PacientesService {
           trazer: this.textoPassaporte(r, 'trazerCifrado'),
           semana: this.textoPassaporte(r, 'semanaCifrado'),
         })),
+        // Pendencias e combinados decifrados (item 82): as datas saem em ISO pelo JSON e
+        // `dataAlvo`/`concluidoEm` aceitam null (dia alvo e condicional; so CONCLUIDO tem data).
+        pendencias: pendencias.map((p) => ({
+          tipo: p.tipo,
+          texto: this.textoPendencia(p),
+          dataAlvo: p.dataAlvo,
+          estado: p.estado,
+          concluidoEm: p.concluidoEm,
+          criadoEm: p.criadoEm,
+        })),
         // Forma fixa do spec 8: so a data, no MESMO formato ISO que o POST devolve.
         sessoesManuais: sessoesManuais.map((s) => ({
           realizadaEm: s.realizadaEm.toISOString(),
@@ -331,6 +351,22 @@ export class PacientesService {
       );
     } catch (e) {
       this.logger.error(`falha ao decifrar passaporte: ${(e as Error).name}`);
+      throw new InternalServerErrorException();
+    }
+  }
+
+  // Texto decifrado de uma pendencia/combinado para a exportacao (item 82). O AAD e o do
+  // gravador (FichaService.criar: Pendencia|textoCifrado|id|psicologoId): linha trocada nao
+  // decifra e o erro fecha o pedido (500, nunca arquivo parcial). So o tipo vai para o log.
+  private textoPendencia(p: Pendencia): string {
+    try {
+      return this.cripto.decifrar(
+        p.clinicaId,
+        p.textoCifrado,
+        aadDe('Pendencia', 'textoCifrado', p.id, p.psicologoId),
+      );
+    } catch (e) {
+      this.logger.error(`falha ao decifrar pendencia: ${(e as Error).name}`);
       throw new InternalServerErrorException();
     }
   }
@@ -418,6 +454,22 @@ export class PacientesService {
         }
         // O retorno void nao e legivel pelo Prisma: a subconsulta devolve 1 e so.
         await tx.$queryRaw`SELECT 1 FROM (SELECT anonimizar_passaporte(${id}, ${JSON.stringify(tombPass)}::jsonb)) AS t`;
+        // Ficha de Evolucao (item 82): mesma transacao, logo depois. O texto cifrado de cada
+        // pendencia (aberta OU concluida) vira tombstone com AAD proprio da linha (nunca
+        // reaproveitado); estado, dataAlvo, concluidoEm e criadoEm ficam intactos na funcao irma.
+        const pendencias = await tx.pendencia.findMany({
+          where: { pacienteId: id, ...dono },
+          select: { id: true },
+        });
+        const tombFicha: Record<string, string> = {};
+        for (const p of pendencias) {
+          tombFicha[p.id] = this.cripto.cifrar(
+            user.clinicaId,
+            TOMBSTONE_CONTEUDO,
+            aadDe('Pendencia', 'textoCifrado', p.id, user.psicologoId),
+          );
+        }
+        await tx.$queryRaw`SELECT 1 FROM (SELECT anonimizar_pendencia(${id}, ${JSON.stringify(tombFicha)}::jsonb)) AS t`;
         // Trilha na MESMA transacao: se ela falhar, a exclusao inteira desfaz.
         await this.auditoria.registrar(tx, user, 'EXCLUIU', 'Paciente', id);
         return linha.excluidoEm;

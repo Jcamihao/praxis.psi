@@ -1,7 +1,7 @@
 # praxis.psi — Escalas Clínicas (item 83)
 
 **Data:** 2026-12-30
-**Status:** aguardando revisão do dono do projeto
+**Status:** aprovado pelo dono em 2026-12-30 ("aprovado", após revisar as faixas da §5)
 **Branch de trabalho:** `feat/escalas-clinicas` (de `develop`)
 
 ## 1. Contexto e objetivo

@@ -1043,8 +1043,18 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     await com(dono.token, http().post(`/pacientes/${p.pid}/pendencias`))
       .send({ tipo: 'PENDENCIA', texto: PEND_TEXTO })
       .expect(201);
+    // Escala no mesmo paciente: mesma prova para a quarta irma (anonimizar_escala roda
+    // na MESMA transacao e o tombstone dela tambem tem de ser desfeito pelo rollback).
+    await com(dono.token, http().post(`/pacientes/${p.pid}/escalas`))
+      .send({
+        instrumento: 'PHQ9',
+        aplicadaEm: new Date().toISOString().slice(0, 10),
+        respostas: [1, 1, 1, 1, 1, 1, 1, 1, 0],
+      })
+      .expect(201);
     const antes = await lerTudo(dono, p.pid);
     expect(antes.pendencias).toHaveLength(1);
+    expect(antes.escalas).toHaveLength(1);
     jest
       .spyOn(app.get(AuditoriaService), 'registrar')
       .mockRejectedValueOnce(new Error('falha simulada'));
@@ -1058,6 +1068,7 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     expect(depois.geracoes).toEqual(antes.geracoes);
     // Mesma cifra original (o texto clinico segue vivo: nada da anonimizacao pegou).
     expect(depois.pendencias).toEqual(antes.pendencias);
+    expect(depois.escalas).toEqual(antes.escalas);
     expect(depois.exclusoes).toHaveLength(0);
     await com(dono.token, http().get(`/pacientes/${p.pid}`)).expect(200);
     // E a exclusao, feita de novo, funciona.

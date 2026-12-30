@@ -404,7 +404,8 @@ model EscalaAplicacao {
   // Alvo de FK futura (mesmo padrao dos irmaos); inclui o dono.
   @@unique([id, psicologoId, clinicaId])
   // A serie do grafico da ficha: por instrumento, aplicadaEm asc; inclui o dono.
-  @@index([clinicaId, psicologoId, pacienteId, instrumento, aplicadaEm])
+  // map explicito: o nome automatico passa de 63 bytes e o Postgres truncaria (deriva eterna no migrate diff).
+  @@index([clinicaId, psicologoId, pacienteId, instrumento, aplicadaEm], map: "EscalaAplicacao_clinicaId_psicologoId_pacienteId_instrument_idx")
 }
 
 // Transferencia de pacientes (item 67): pedido do ADMIN, aceite do DESTINO, lotes executados pelo

@@ -248,7 +248,7 @@ describe('EscalaAplicacao: estrutura no banco', () => {
 
     const idx = await owner.$queryRaw<{ indexdef: string }[]>`
       SELECT indexdef FROM pg_indexes
-      WHERE indexname = 'EscalaAplicacao_clinicaId_psicologoId_pacienteId_instrumento_aplicadaEm_idx'`;
+      WHERE indexname = 'EscalaAplicacao_clinicaId_psicologoId_pacienteId_instrument_idx'`;
     expect(idx).toHaveLength(1);
     expect(idx[0].indexdef).toContain(
       '("clinicaId", "psicologoId", "pacienteId", instrumento, "aplicadaEm")',

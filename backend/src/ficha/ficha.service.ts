@@ -29,6 +29,26 @@ const DATA_INVALIDA = 'Data invalida';
 // Teto da lista da ficha (spec 5). So esses textos sao decifrados.
 const TETO_LISTA = 100;
 
+// Teto PROPRIO do panorama (spec 5): so as 50 primeiras abertas. O teto entra no TAKE da
+// query (depois da ordem), nunca em fatia depois — menos linhas lidas e decifradas.
+const TETO_PANORAMA = 50;
+
+// Corte do trecho da ultima evolucao (spec 5): texto <= limite volta INTACTO; acima do
+// limite, corta no ULTIMO espaco que mantem o prefixo <= limite — nunca quebra palavra,
+// nunca reticencias (a tela decide como mostrar). UNICO caso de corte duro (por caractere):
+// a primeira palavra sozinha ja passa do limite e nao ha espaco antes dela para cortar; ai o
+// prefixo sai cortado em `limite` (excecao deliberada, comentada e testada no unit).
+export function cortarPorPalavra(texto: string, limite = 600): string {
+  if (texto.length <= limite) return texto;
+  const corte = texto.lastIndexOf(' ', limite);
+  if (corte === -1) return texto.slice(0, limite); // unica quebra de palavra possivel
+  return texto.slice(0, corte);
+}
+
+// AAAA-MM-DD: a MESMA convencao das rotas de documentos (DocumentosService.dia) — dataSessao
+// e @db.Date (um dia, nao um instante), e o front ja consome assim la.
+const dia = (d: Date | null) => (d ? d.toISOString().slice(0, 10) : null);
+
 // Data no dia UTC (meia-noite): dataAlvo e dia, nao instante — a MESMA regua de Retornos
 // (mesmo helper, mesma razao: comparar instantes rejeitaria a borda em data pura).
 const diaDe = (d: Date) =>
@@ -46,6 +66,26 @@ type LinhaPendencia = {
   concluidoEm: Date | null;
   criadoEm: Date;
 };
+
+// Linha do Documento EVOLUCAO como o select do panorama devolve (deciframos com o AAD da
+// PROPRIA linha, no mesmo caminho de DocumentosService).
+type LinhaEvolucao = {
+  id: string;
+  clinicaId: string;
+  psicologoId: string;
+  dataSessao: Date | null;
+  atualizadoEm: Date;
+  conteudoCifrado: string;
+};
+
+const SELECAO_EVO = {
+  id: true,
+  clinicaId: true,
+  psicologoId: true,
+  dataSessao: true,
+  atualizadoEm: true,
+  conteudoCifrado: true,
+} as const;
 
 const SELECAO = {
   id: true,
@@ -187,15 +227,7 @@ export class FichaService {
       const abertas =
         filtro === 'CONCLUIDAS'
           ? []
-          : await tx.pendencia.findMany({
-              where: { ...this.dono(user), pacienteId, estado: 'ABERTO' },
-              orderBy: [
-                { dataAlvo: { sort: 'asc', nulls: 'last' } },
-                { criadoEm: 'asc' },
-              ],
-              take: TETO_LISTA,
-              select: SELECAO,
-            });
+          : await this.abertasDoTx(tx, user, pacienteId, TETO_LISTA);
       if (filtro === 'ABERTAS') return abertas;
       const restantes = TETO_LISTA - abertas.length;
       const concluidas =
@@ -218,6 +250,116 @@ export class FichaService {
       concluidoEm: l.concluidoEm ? l.concluidoEm.toISOString() : null,
       criadoEm: l.criadoEm.toISOString(),
     }));
+  }
+
+  // Cartão "à vista" da ficha (spec 5): ultimaEvolucao = Documento EVOLUCAO APROVADO mais
+  // recente do par psicologo+paciente (dataSessao desc NULLS LAST, empate atualizadoEm desc,
+  // take 1 — RASCUNHO e ANAMNESE ficam FORA do WHERE) + as 50 primeiras abertas (mesmo
+  // WHERE/ordem do listar, teto proprio). As DUAS consultas vivem na MESMA transacao
+  // (runComoUsuario nao aninha — TenantPrismaService): snapshot coerente, exigirPaciente uma
+  // vez (anonimizado = 404 antes de qualquer leitura). Decifragem no MESMO caminho de
+  // Documento (DocumentosService.criar/completo): AAD Documento|conteudoCifrado|id|psicologoId
+  // da propria linha, fail-closed (500 generico, so o tipo no log). SEM auditoria: leitura
+  // simples, como a lista de passaportes da ficha.
+  async panorama(
+    user: UsuarioAutenticado,
+    pacienteId: string,
+  ): Promise<{
+    ultimaEvolucao: {
+      id: string;
+      dataSessao: string | null;
+      trecho: string;
+      atualizadoEm: string;
+    } | null;
+    pendenciasAbertas: {
+      id: string;
+      tipo: string;
+      texto: string;
+      dataAlvo: string | null;
+      criadoEm: string;
+    }[];
+  }> {
+    const { evolucao, abertas } = await this.tenant.runComoUsuario(
+      user,
+      async (tx) => {
+        await this.exigirPaciente(tx, user, pacienteId);
+        const evo = await tx.documento.findFirst({
+          where: {
+            ...this.dono(user),
+            pacienteId,
+            tipo: 'EVOLUCAO',
+            status: 'APROVADO',
+          },
+          orderBy: [
+            { dataSessao: { sort: 'desc', nulls: 'last' } },
+            { atualizadoEm: 'desc' },
+          ],
+          take: 1,
+          select: SELECAO_EVO,
+        });
+        const abertas = await this.abertasDoTx(
+          tx,
+          user,
+          pacienteId,
+          TETO_PANORAMA,
+        );
+        return { evolucao: evo, abertas };
+      },
+    );
+    return {
+      ultimaEvolucao: evolucao
+        ? {
+            id: evolucao.id,
+            dataSessao: dia(evolucao.dataSessao),
+            trecho: cortarPorPalavra(this.textoDeEvolucao(evolucao)),
+            atualizadoEm: evolucao.atualizadoEm.toISOString(),
+          }
+        : null,
+      // 5 chaves do contrato do panorama (sem estado/concluidoEm: so ha ABERTAS aqui).
+      pendenciasAbertas: abertas.map((l) => ({
+        id: l.id,
+        tipo: l.tipo,
+        texto: this.textoDe(l),
+        dataAlvo: l.dataAlvo ? l.dataAlvo.toISOString() : null,
+        criadoEm: l.criadoEm.toISOString(),
+      })),
+    };
+  }
+
+  // Abertas do par na MESMA forma da spec 5 (WHERE dono+ABERTO, dataAlvo asc NULLS LAST,
+  // criadoEm asc), com teto por chamada: listar 100, panorama 50. Compartilhado de proposito
+  // — o panorama mostra EXATAMENTE o topo da lista da ficha.
+  private abertasDoTx(
+    tx: Prisma.TransactionClient,
+    user: Dono,
+    pacienteId: string,
+    teto: number,
+  ): Promise<LinhaPendencia[]> {
+    return tx.pendencia.findMany({
+      where: { ...this.dono(user), pacienteId, estado: 'ABERTO' },
+      orderBy: [
+        { dataAlvo: { sort: 'asc', nulls: 'last' } },
+        { criadoEm: 'asc' },
+      ],
+      take: teto,
+      select: SELECAO,
+    });
+  }
+
+  // Texto decifrado da evolucao (AAD = Documento|conteudoCifrado|id|psicologoId DA LINHA — o
+  // MESMO de DocumentosService.criar/completo, entrada por entrada da escrita). Falha = 500
+  // generico, so o tipo no log: nunca trecho errado ou parcial (fail-closed da spec 5/6).
+  private textoDeEvolucao(l: LinhaEvolucao): string {
+    try {
+      return this.cripto.decifrar(
+        l.clinicaId,
+        l.conteudoCifrado,
+        aadDe('Documento', 'conteudoCifrado', l.id, l.psicologoId),
+      );
+    } catch (e) {
+      this.logger.error(`falha ao decifrar evolucao: ${(e as Error).name}`);
+      throw new InternalServerErrorException();
+    }
   }
 
   // Texto decifrado de uma linha (AAD = Pendencia|textoCifrado|id|psicologoId DA LINHA).

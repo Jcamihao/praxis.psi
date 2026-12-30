@@ -13,7 +13,7 @@ import {
 import { relogio } from '../comum/relogio';
 import type { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import { CriarPendenciaDto, ListarPendenciasQuery } from './ficha.dto';
-import { FichaService } from './ficha.service';
+import { cortarPorPalavra, FichaService } from './ficha.service';
 
 const user = {
   psicologoId: randomUUID(),
@@ -91,6 +91,44 @@ function linha(
   };
 }
 
+// Candidato do panorama: linha do Documento como o select do panorama devolve (conteudo JÁ
+// cifrado com o AAD da própria linha, no MESMO caminho de Documento/criar).
+type LinhaEvo = {
+  id: string;
+  clinicaId: string;
+  psicologoId: string;
+  dataSessao: Date | null;
+  atualizadoEm: Date;
+  conteudoCifrado: string;
+};
+
+function evolucao(
+  texto: string,
+  overrides: Partial<
+    Pick<
+      LinhaEvo,
+      'id' | 'clinicaId' | 'psicologoId' | 'dataSessao' | 'atualizadoEm'
+    >
+  > = {},
+): LinhaEvo {
+  const base = {
+    id: randomUUID(),
+    clinicaId: user.clinicaId,
+    psicologoId: user.psicologoId,
+    dataSessao: new Date('2026-12-20') as Date | null,
+    atualizadoEm: new Date('2026-12-21T10:00:00.000Z'),
+  };
+  const l = { ...base, ...overrides };
+  return {
+    ...l,
+    conteudoCifrado: cripto.cifrar(
+      l.clinicaId,
+      texto,
+      aadDe('Documento', 'conteudoCifrado', l.id, l.psicologoId),
+    ),
+  };
+}
+
 // Banco FALSO sem RLS: prova os payloads EXATOS de INSERT/UPDATE, o WHERE condicional e a
 // forma das queries do listar (a defesa em profundidade do RLS e provada no e2e de acesso).
 function montar(
@@ -99,6 +137,7 @@ function montar(
     updateCount?: number;
     abertas?: LinhaViva[];
     concluidas?: LinhaViva[];
+    evolucao?: LinhaEvo | null;
   } = {},
 ) {
   jest.spyOn(relogio, 'agora').mockReturnValue(AGORA);
@@ -109,6 +148,9 @@ function montar(
           opts.achaPaciente === false ? null : { id: pacienteId },
         ),
       ),
+    },
+    documento: {
+      findFirst: jest.fn(() => Promise.resolve(opts.evolucao ?? null)),
     },
     pendencia: {
       create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
@@ -436,6 +478,192 @@ describe('FichaService.listar', () => {
     await expect(service.listar(user, pacienteId)).rejects.toBeInstanceOf(
       InternalServerErrorException,
     );
+  });
+});
+
+describe('cortarPorPalavra', () => {
+  it('texto <= limite volta INTACTO (599, 600 exatos e um curto sem espaco)', () => {
+    expect(cortarPorPalavra('x'.repeat(599))).toBe('x'.repeat(599));
+    expect(cortarPorPalavra('x'.repeat(600))).toBe('x'.repeat(600));
+    expect(cortarPorPalavra('sem espaco mesmo')).toBe('sem espaco mesmo');
+  });
+
+  it('601 com espaco em 598: corta em 598 (ultimo espaco que mantem prefixo <= limite)', () => {
+    const texto = `${'a'.repeat(598)} bb`; // 601 chars, espaco no indice 598
+    expect(texto.length).toBe(601);
+    expect(cortarPorPalavra(texto)).toBe('a'.repeat(598));
+  });
+
+  it('palavra cruzando o limite NUNCA e cortada no meio (espaco em 599 -> prefixo 599)', () => {
+    const texto = `${'a'.repeat(599)} b`; // 601 chars, espaco em 599
+    expect(cortarPorPalavra(texto)).toBe('a'.repeat(599));
+  });
+
+  it('espaco exatamente no limite (indice 600): prefixo de 600 vale', () => {
+    const texto = `${'a'.repeat(600)} b`; // 602 chars, espaco no indice 600
+    expect(cortarPorPalavra(texto)).toBe('a'.repeat(600));
+  });
+
+  it('UNICO corte duro: primeira palavra maior que o limite (nenhum espaco ate ele) -> slice(0, 600)', () => {
+    // Sem espaco em posicao <= 600 nao ha como cortar sem quebrar palavra: e o unico
+    // caso de corte por caractere (comentado no codigo, spec 5/6).
+    expect(cortarPorPalavra('x'.repeat(700))).toBe('x'.repeat(600));
+    expect(cortarPorPalavra(`${'x'.repeat(650)} fim`)).toBe('x'.repeat(600));
+  });
+
+  it('SEM reticencias: a saida nunca ganha "..." nem "…" (a tela decide como mostrar)', () => {
+    const texto = `lorem ipsum dolor ${'sit amet '.repeat(80)}`;
+    const r = cortarPorPalavra(texto);
+    expect(r.length).toBeLessThanOrEqual(600);
+    expect(r).not.toContain('...');
+    expect(r).not.toContain('…');
+    expect(texto.startsWith(r)).toBe(true);
+    // o corte caiu num espaco: o caractere seguinte no texto inteiro e espaco
+    expect(texto[r.length]).toBe(' ');
+  });
+
+  it('limite customizado: corta no ultimo espaco <= limite', () => {
+    expect(cortarPorPalavra('alpha beta gamma', 10)).toBe('alpha beta');
+    expect(cortarPorPalavra('alpha beta gamma', 9)).toBe('alpha');
+  });
+});
+
+describe('FichaService.panorama', () => {
+  it('monta o shape EXATO: ultimaEvolucao com 4 chaves (dataSessao AAAA-MM-DD, trecho decifrado, atualizadoEm ISO) e pendenciasAbertas com 5 chaves', async () => {
+    const evo = evolucao('paciente evoluiu bem', {
+      dataSessao: new Date('2026-12-20'),
+      atualizadoEm: new Date('2026-12-21T10:00:00.000Z'),
+    });
+    const p = linha('respiracao guiada', {
+      dataAlvo: new Date('2027-01-01T00:00:00.000Z'),
+    });
+    const { service } = montar({ evolucao: evo, abertas: [p] });
+    const r = await service.panorama(user, pacienteId);
+    expect(r).toEqual({
+      ultimaEvolucao: {
+        id: evo.id,
+        dataSessao: '2026-12-20',
+        trecho: 'paciente evoluiu bem',
+        atualizadoEm: '2026-12-21T10:00:00.000Z',
+      },
+      pendenciasAbertas: [
+        {
+          id: p.id,
+          tipo: p.tipo,
+          texto: 'respiracao guiada',
+          dataAlvo: '2027-01-01T00:00:00.000Z',
+          criadoEm: p.criadoEm.toISOString(),
+        },
+      ],
+    });
+    expect(Object.keys(r.ultimaEvolucao!).sort()).toEqual([
+      'atualizadoEm',
+      'dataSessao',
+      'id',
+      'trecho',
+    ]);
+    expect(Object.keys(r.pendenciasAbertas[0]).sort()).toEqual([
+      'criadoEm',
+      'dataAlvo',
+      'id',
+      'texto',
+      'tipo',
+    ]);
+  });
+
+  it('consulta so EVOLUCAO APROVADO (RASCUNHO e ANAMNESE ficam FORA do WHERE), ordem dataSessao desc NULLS LAST + atualizadoEm desc, take 1; abertas com teto 50 do panorama', async () => {
+    const { tx, service } = montar({ evolucao: evolucao('ok') });
+    await service.panorama(user, pacienteId);
+    const args = tx.documento.findFirst.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      orderBy: unknown;
+      take: number;
+    };
+    expect(args.where).toEqual({
+      ...dono,
+      pacienteId,
+      tipo: 'EVOLUCAO',
+      status: 'APROVADO',
+    });
+    expect(args.orderBy).toEqual([
+      { dataSessao: { sort: 'desc', nulls: 'last' } },
+      { atualizadoEm: 'desc' },
+    ]);
+    expect(args.take).toBe(1);
+    // abertas: MESMA where/ordem do listar, teto proprio de 50 (nada de fatia depois).
+    const pend = tx.pendencia.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      orderBy: unknown;
+      take: number;
+    };
+    expect(pend.where).toEqual({ ...dono, pacienteId, estado: 'ABERTO' });
+    expect(pend.orderBy).toEqual([
+      { dataAlvo: { sort: 'asc', nulls: 'last' } },
+      { criadoEm: 'asc' },
+    ]);
+    expect(pend.take).toBe(50);
+  });
+
+  it('sem candidato: ultimaEvolucao null e as abertas vao mesmo assim', async () => {
+    const p = linha('ainda aberta');
+    const { service } = montar({ evolucao: null, abertas: [p] });
+    const r = await service.panorama(user, pacienteId);
+    expect(r.ultimaEvolucao).toBeNull();
+    expect(r.pendenciasAbertas).toHaveLength(1);
+    expect(r.pendenciasAbertas[0].texto).toBe('ainda aberta');
+  });
+
+  it('dataSessao null vira null na resposta (NULLS LAST e do banco; a resposta e string AAAA-MM-DD ou null)', async () => {
+    const evo = evolucao('sem data', { dataSessao: null });
+    const { service } = montar({ evolucao: evo });
+    const r = await service.panorama(user, pacienteId);
+    expect(r.ultimaEvolucao!.dataSessao).toBeNull();
+  });
+
+  it('trecho: texto de 700 chars com palavra final longa corta NO LIMITE DE PALAVRA (palavra intacta, sem reticencias)', async () => {
+    const texto = `${'ab '.repeat(199)}palavra-final-longa`; // 597 + 19 = 616
+    const evo = evolucao(texto);
+    const { service } = montar({ evolucao: evo });
+    const r = await service.panorama(user, pacienteId);
+    const t = r.ultimaEvolucao!.trecho;
+    expect(t.length).toBeLessThanOrEqual(600);
+    expect(texto.startsWith(t)).toBe(true);
+    expect(texto[t.length]).toBe(' '); // o corte caiu num espaco: nenhuma palavra partida
+    expect(t).not.toContain('palavra-final-longa');
+    expect(t).not.toContain('…');
+  });
+
+  it('exige o paciente ANTES de qualquer leitura (404; nada de documento nem pendencia consultado)', async () => {
+    const { tx, service } = montar({ achaPaciente: false });
+    await expect(service.panorama(user, pacienteId)).rejects.toThrow(
+      'Paciente nao encontrado',
+    );
+    expect(tx.documento.findFirst).not.toHaveBeenCalled();
+    expect(tx.pendencia.findMany).not.toHaveBeenCalled();
+  });
+
+  it('decifragem da evolucao falha (cifrado com o AAD de OUTRA linha) = 500 fail-closed, nunca texto errado ou parcial; o texto cru nao aparece no erro', async () => {
+    const evo = evolucao('segredo clinico');
+    const trocada: LinhaEvo = {
+      ...evo,
+      conteudoCifrado: cripto.cifrar(
+        user.clinicaId,
+        'OUTRO texto',
+        aadDe('Documento', 'conteudoCifrado', randomUUID(), user.psicologoId),
+      ),
+    };
+    const { service } = montar({ evolucao: trocada });
+    const erro = await service
+      .panorama(user, pacienteId)
+      .catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(InternalServerErrorException);
+    expect(JSON.stringify(erro)).not.toContain('segredo clinico');
+  });
+
+  it('ler evolucao e abertas NAO audita nada (leitura simples, como a lista de passaportes)', async () => {
+    const { service, registrar } = montar({ evolucao: evolucao('ok') });
+    await service.panorama(user, pacienteId);
+    expect(registrar).not.toHaveBeenCalled();
   });
 });
 

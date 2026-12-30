@@ -15,7 +15,8 @@ import {
 } from './criar-app-sem-limite';
 import { CLIENTE_API } from './cliente-api';
 
-// Item 82 ponta a ponta (Task 2): criar/concluir/listar combinados e pendencias — shape
+// Item 82 ponta a ponta (Task 2 + Task 3): criar/concluir/listar combinados e pendencias e
+// panorama da ficha — shape
 // exato das respostas, cifragem real com o AAD da linha, identidade de 404 (inexistente ==
 // de colega == ja concluida; paciente alheio == inexistente), senha provisoria 403, teto de
 // 100, ordem da lista e auditoria/log sem nenhum conteudo clinico.
@@ -126,6 +127,71 @@ const qtdPendencias = (u: U, pacienteId: string) =>
   app
     .get(TenantPrismaService)
     .runComoUsuario(u, (tx) => tx.pendencia.count({ where: { pacienteId } }));
+
+// ---- Panorama (Task 3) ----
+// Fluxo REAL de evolucao: rascunho pela rota de documentos + aprovar (nunca INSERT direto),
+// com consentimento CONCEDIDO (exigido no criar). Datas sempre relativas a hoje (UTC).
+const panorama = (u: U | undefined, p: string) =>
+  com(u?.token, http().get(`/pacientes/${p}/panorama`));
+
+const diasAtras = (dias: number) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() - dias);
+  return diaUtc(d);
+};
+
+const conceder = async (u: U, p: string) => {
+  await com(
+    u.token,
+    http().post(`/pacientes/${p}/consentimento`).send({ evento: 'CONCEDIDO' }),
+  ).expect(201);
+};
+
+const criarDoc = async (
+  u: U,
+  p: string,
+  corpo: { tipo: string; conteudo: string; dataSessao?: string },
+) =>
+  (
+    await com(
+      u.token,
+      http().post(`/pacientes/${p}/documentos`).send(corpo),
+    ).expect(201)
+  ).body as { id: string };
+
+const evolucaoAprovada = async (
+  u: U,
+  p: string,
+  conteudo: string,
+  dataSessao?: string,
+) => {
+  const d = await criarDoc(u, p, {
+    tipo: 'EVOLUCAO',
+    conteudo,
+    ...(dataSessao && { dataSessao }),
+  });
+  await com(
+    u.token,
+    http().post(`/pacientes/${p}/documentos/${d.id}/aprovar`),
+  ).expect(200);
+  return d.id;
+};
+
+type Panorama = {
+  ultimaEvolucao: {
+    id: string;
+    dataSessao: string | null;
+    trecho: string;
+    atualizadoEm: string;
+  } | null;
+  pendenciasAbertas: {
+    id: string;
+    tipo: string;
+    texto: string;
+    dataAlvo: string | null;
+    criadoEm: string;
+  }[];
+};
 
 let a: U;
 let b: U;
@@ -427,12 +493,16 @@ describe('teto de 100 na lista', () => {
     const todas = (await listarP(u, p, 'TODAS').expect(200)).body as Item[];
     expect(todas).toHaveLength(100);
     expect(todas.every((i) => i.texto === 'item do teto')).toBe(true);
+    // panorama tem teto PROPRIO: das 101 abertas, as 50 primeiras (spec 5).
+    const pano = (await panorama(u, p).expect(200)).body as Panorama;
+    expect(pano.pendenciasAbertas).toHaveLength(50);
+    expect(pano.ultimaEvolucao).toBeNull();
     expect(await qtdPendencias(u, p)).toBe(101);
   }, 30_000);
 });
 
 describe('senha provisoria', () => {
-  it('403 nas tres rotas (criar, concluir, listar) — nenhuma rota nova libera provisoria', async () => {
+  it('403 em tudo do ficha (criar, concluir, listar, panorama) — nenhuma rota nova libera provisoria', async () => {
     const emailPsi = `ficprov-${sufixo}@teste.local`;
     await com(
       a.token,
@@ -456,6 +526,7 @@ describe('senha provisoria', () => {
     );
     await concluirP(u, p, randomUUID()).expect(403);
     await listarP(u, p).expect(403);
+    await panorama(u, p).expect(403);
   });
 });
 
@@ -487,6 +558,7 @@ describe('log publico', () => {
     const mesmo = app;
     app = appLog; // os helpers usam `app`
     const TEXTO_LOG = `SEGREDO-FICHA-${sufixo}`;
+    const MARCA_EVO = `SEGREDO-EVO-${sufixo}`;
     try {
       const u = await novaClinica();
       const p = await novoPaciente(u);
@@ -501,6 +573,11 @@ describe('log publico', () => {
         tipo: 'COMBINADO',
         texto: `${TEXTO_LOG}-${'x'.repeat(1001 - TEXTO_LOG.length - 1)}`,
       }).expect(400);
+      // panorama (Task 3): texto de EVOLUCAO aprovada crianda pelas rotas reais nunca
+      // aparece em log nem na saida do processo — nem lido pelo GET.
+      await conceder(u, p);
+      await evolucaoAprovada(u, p, `evolugao com ${MARCA_EVO}`, hoje());
+      await panorama(u, p).expect(200);
     } finally {
       app = mesmo;
       saida.forEach((s) => s.mockRestore());
@@ -511,5 +588,169 @@ describe('log publico', () => {
       saida.map((s) => JSON.stringify(s.mock.calls)).join('\n');
     expect(linhas.length).toBeGreaterThan(0);
     expect(tudo).not.toContain(TEXTO_LOG);
+    expect(tudo).not.toContain(MARCA_EVO);
+  });
+});
+
+describe('GET /pacientes/:pacienteId/panorama', () => {
+  it('mostra a evolucao APROVADA mais recente e as abertas: corpo EXATO (toEqual), dataSessao AAAA-MM-DD', async () => {
+    const p = await novoPaciente(a);
+    await conceder(a, p);
+    await evolucaoAprovada(a, p, 'sessao antiga', diasAtras(7));
+    const maisNova = await evolucaoAprovada(a, p, 'sessao de hoje', hoje());
+    const pend = (
+      await criarP(a, p, {
+        tipo: 'COMBINADO',
+        texto: 'respiracao antes da prova',
+        dataAlvo: hoje(),
+      }).expect(201)
+    ).body as { id: string };
+
+    const corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    expect(Object.keys(corpo).sort()).toEqual([
+      'pendenciasAbertas',
+      'ultimaEvolucao',
+    ]);
+    expect(corpo.ultimaEvolucao).not.toBeNull();
+    expect(Object.keys(corpo.ultimaEvolucao!).sort()).toEqual([
+      'atualizadoEm',
+      'dataSessao',
+      'id',
+      'trecho',
+    ]);
+    expect(corpo.ultimaEvolucao!.id).toBe(maisNova);
+    expect(corpo.ultimaEvolucao!.trecho).toBe('sessao de hoje');
+    expect(corpo.ultimaEvolucao!.dataSessao).toBe(hoje());
+    expect(corpo.ultimaEvolucao!.dataSessao).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(Date.parse(corpo.ultimaEvolucao!.atualizadoEm)).not.toBeNaN();
+    expect(Object.keys(corpo.pendenciasAbertas[0]).sort()).toEqual([
+      'criadoEm',
+      'dataAlvo',
+      'id',
+      'texto',
+      'tipo',
+    ]);
+    expect(corpo.pendenciasAbertas[0]).toEqual({
+      id: pend.id,
+      tipo: 'COMBINADO',
+      texto: 'respiracao antes da prova',
+      dataAlvo: `${hoje()}T00:00:00.000Z`,
+      criadoEm: corpo.pendenciasAbertas[0].criadoEm,
+    });
+  });
+
+  it('RASCUNHO mais nova e ANAMNESE aprovada mais nova NAO encobrem a EVOLUCAO aprovada mais velha', async () => {
+    const p = await novoPaciente(a);
+    await conceder(a, p);
+    const boa = await evolucaoAprovada(
+      a,
+      p,
+      'aprovada velhinha',
+      diasAtras(10),
+    );
+    await criarDoc(a, p, {
+      tipo: 'EVOLUCAO',
+      conteudo: 'rascunho mais novo (jamais aparece)',
+      dataSessao: hoje(),
+    });
+    const an = await criarDoc(a, p, {
+      tipo: 'ANAMNESE',
+      conteudo: 'anamnese aprovada mais nova (tipo errado)',
+      dataSessao: hoje(),
+    });
+    await com(
+      a.token,
+      http().post(`/pacientes/${p}/documentos/${an.id}/aprovar`),
+    ).expect(200);
+    const corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    expect(corpo.ultimaEvolucao!.id).toBe(boa);
+    expect(corpo.ultimaEvolucao!.trecho).toBe('aprovada velhinha');
+  });
+
+  it('sem evolucao: ultimaEvolucao null e as abertas continuam la', async () => {
+    const p = await novoPaciente(a);
+    await criarP(a, p, {
+      tipo: 'PENDENCIA',
+      texto: 'ligar para a escola',
+    }).expect(201);
+    const corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    expect(corpo.ultimaEvolucao).toBeNull();
+    expect(corpo.pendenciasAbertas).toHaveLength(1);
+    expect(corpo.pendenciasAbertas[0].texto).toBe('ligar para a escola');
+  });
+
+  it('evolucao com mais de 600 caracteres: trecho cortado no ultimo espaco (palavra intacta, sem reticencias)', async () => {
+    const p = await novoPaciente(a);
+    await conceder(a, p);
+    const texto = `${'ab '.repeat(199)}palavra-final-longa`; // 597 + 19 = 616
+    await evolucaoAprovada(a, p, texto, hoje());
+    const corpo = (await panorama(a, p).expect(200)).body as Panorama;
+    const t = corpo.ultimaEvolucao!.trecho;
+    expect(t.length).toBeGreaterThan(590);
+    expect(t.length).toBeLessThanOrEqual(600);
+    expect(texto.startsWith(t)).toBe(true);
+    expect(texto[t.length]).toBe(' '); // o corte caiu num espaco: nenhuma palavra partida
+    expect(t).not.toContain('palavra-final-longa');
+    expect(t).not.toContain('…');
+    expect(t).not.toContain('...');
+  });
+
+  it('leitura SEM auditoria: panorama nao acresce nenhuma linha de trilha e o texto da evolucao nunca na trilha', async () => {
+    const p = await novoPaciente(a);
+    await conceder(a, p);
+    const MARCA = `EVO-TRILHA-${sufixo}`;
+    await evolucaoAprovada(a, p, `evolugao ${MARCA}`, hoje());
+    await criarP(a, p, { tipo: 'COMBINADO', texto: 'algo aberto' }).expect(201);
+    const antes = await trilha(a);
+    await panorama(a, p).expect(200);
+    await panorama(a, p).expect(200);
+    expect(await trilha(a)).toEqual(antes);
+    expect(JSON.stringify(antes)).not.toContain(MARCA);
+  });
+
+  it('paciente inexistente, alheio e anonimizado = o MESMO corpo byte a byte das rotas irmas; colega NUNCA ve evolucao nem pendencias de A (404)', async () => {
+    const inexistente = await panorama(a, randomUUID()).expect(404);
+    expect((inexistente.body as { message: string }).message).toBe(
+      'Paciente nao encontrado',
+    );
+    const corpoA = JSON.stringify(inexistente.body);
+    // irmas: criar pendencia no mesmo id e GET do paciente na rota de pacientes.
+    const irma = await criarP(a, randomUUID(), {
+      tipo: 'COMBINADO',
+      texto: 'combinado valido',
+    }).expect(404);
+    expect(JSON.stringify(irma.body)).toBe(corpoA);
+    const getPac = await com(
+      a.token,
+      http().get(`/pacientes/${randomUUID()}`),
+    ).expect(404);
+    expect(JSON.stringify(getPac.body)).toBe(corpoA);
+
+    // colega B no paciente de A: nao ve a evolucao nem as abertas — 404 mesmo corpo
+    // (paciente nao e de B; nao existe "panorama vazio" para alheio).
+    const pA = await novoPaciente(a);
+    await conceder(a, pA);
+    await evolucaoAprovada(a, pA, 'segredo de A', hoje());
+    await criarP(a, pA, { tipo: 'PENDENCIA', texto: 'aberta de A' }).expect(
+      201,
+    );
+    const colega = await panorama(b, pA).expect(404);
+    expect(JSON.stringify(colega.body)).toBe(corpoA);
+
+    // anonimizado: irrecuperavel pela rota (404 antes de qualquer leitura).
+    const anon = await novoPaciente(a);
+    await com(
+      a.token,
+      http()
+        .post(`/pacientes/${anon}/excluir`)
+        .send({ confirmacao: 'EXCLUIR' }),
+    ).expect(200);
+    const ex = await panorama(a, anon).expect(404);
+    expect(JSON.stringify(ex.body)).toBe(corpoA);
+  });
+
+  it('pacienteId nao-uuid = 400; sem token = 401', async () => {
+    await panorama(a, 'nao-uuid').expect(400);
+    await panorama(undefined, randomUUID()).expect(401);
   });
 });

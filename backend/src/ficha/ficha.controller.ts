@@ -54,3 +54,21 @@ export class PendenciasController {
     return this.ficha.listar(user, pacienteId, query.estado ?? 'ABERTAS');
   }
 }
+
+// Cartão "à vista" da ficha (spec 5): ultima evolucao APROVADA + abertas (teto 50). Leitura
+// simples: SEM auditoria; paciente inexistente/alheio = o MESMO 404 das rotas de pacientes.
+@Controller('pacientes/:pacienteId/panorama')
+export class PanoramaController {
+  constructor(private readonly ficha: FichaService) {}
+
+  // 200 { ultimaEvolucao: {id,dataSessao,trecho,atualizadoEm}|null, pendenciasAbertas:
+  // [{id,tipo,texto,dataAlvo,criadoEm}] } — dataSessao AAAA-MM-DD (mesma convencao de
+  // documentos); trecho cortado no limite de palavra, sem reticencias.
+  @Get()
+  panorama(
+    @UsuarioAtual() user: UsuarioAutenticado,
+    @Param('pacienteId', ParseUUIDPipe) pacienteId: string,
+  ) {
+    return this.ficha.panorama(user, pacienteId);
+  }
+}

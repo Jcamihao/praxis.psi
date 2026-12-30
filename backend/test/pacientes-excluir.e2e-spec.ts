@@ -38,6 +38,10 @@ const PASSA_TRAZER = 'TEXTO-PASSAPORTE-TRAZER-ORIGINAL';
 const PASSA_SEMANA = 'TEXTO-PASSAPORTE-SEMANA-ORIGINAL';
 const PEND_TEXTO = 'TEXTO-PENDENCIA-ORIGINAL-82';
 const COMB_TEXTO = 'TEXTO-COMBINADO-ORIGINAL-82';
+// Escalas (item 83): crachas de teste. O que o banco guarda e o JSON serializado das
+// respostas — a serializacao (sem espacos) e o que nao pode sobrar apos a anonimizacao.
+const PHQ9_CRACHA = [0, 1, 3, 2, 3, 1, 0, 1, 2];
+const GAD7_CRACHA = [0, 2, 1, 1, 2, 0, 1];
 const TOMB_NOME = 'Paciente excluido';
 const TOMB_CONTEUDO = 'Conteudo excluido a pedido (LGPD)';
 // Nada disto pode sobrar em nenhuma coluna decifrada depois da exclusao.
@@ -52,6 +56,8 @@ const PROIBIDOS = [
   PASSA_SEMANA,
   PEND_TEXTO,
   COMB_TEXTO,
+  JSON.stringify(PHQ9_CRACHA),
+  JSON.stringify(GAD7_CRACHA),
 ];
 
 type Usuario = { clinicaId: string; psicologoId: string; token: string };
@@ -149,6 +155,9 @@ const lerTudo = (u: Usuario, pid?: string) =>
       pendencias: await tx.pendencia.findMany({
         where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
       }),
+      escalas: await tx.escalaAplicacao.findMany({
+        where: { psicologoId: u.psicologoId, ...(pid && { pacienteId: pid }) },
+      }),
       exclusoes: await tx.auditoria.findMany({
         where: { psicologoId: u.psicologoId, acao: 'EXCLUIU' },
       }),
@@ -197,6 +206,12 @@ function decifrarTudo(u: Usuario, t: Linhas): string[] {
   }
   for (const p of t.pendencias) {
     d(p.textoCifrado, aadDe('Pendencia', 'textoCifrado', p.id, u.psicologoId));
+  }
+  for (const e of t.escalas) {
+    d(
+      e.conteudoCifrado,
+      aadDe('EscalaAplicacao', 'conteudoCifrado', e.id, u.psicologoId),
+    );
   }
   return claros;
 }
@@ -853,6 +868,112 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     expect(t.exclusoes).toHaveLength(1);
   });
 
+  // Escalas Clinicas (item 83): o conteudo cifrado de cada aplicacao vira tombstone (funcao irma
+  // anonimizar_escala, mesma transacao). instrumento/aplicadaEm/estado/invalidadoEm/criadoEm SAO
+  // metadado nao clinico e ficam INTACTOS (igual a ficha: o conteudo morre, o registro fica).
+  it('escalas: conteudo vira tombstone, instrumento/datas/estado preservados, serie e POST novos e 404 e a trilha segue intacta', async () => {
+    const diaUtc = (x: Date) => x.toISOString().slice(0, 10);
+    const dono = await novaClinica(email('esc-exc'));
+    const pid = corpo<{ id: string }>(
+      await com(dono.token, http().post('/pacientes'))
+        .send({ nome: NOME, nascimento: NASC, telefone: TEL, email: EMAIL_PAC })
+        .expect(201),
+    ).id;
+
+    const viva = corpo<{ id: string }>(
+      await com(dono.token, http().post(`/pacientes/${pid}/escalas`))
+        .send({
+          instrumento: 'PHQ9',
+          aplicadaEm: diaUtc(new Date(Date.now() - 30 * 86_400_000)),
+          respostas: PHQ9_CRACHA,
+        })
+        .expect(201),
+    );
+    const registada = corpo<{ id: string }>(
+      await com(dono.token, http().post(`/pacientes/${pid}/escalas`))
+        .send({
+          instrumento: 'GAD7',
+          aplicadaEm: diaUtc(new Date(Date.now() - 10 * 86_400_000)),
+          respostas: GAD7_CRACHA,
+        })
+        .expect(201),
+    );
+    const done = corpo<{ invalidadoEm: string }>(
+      await com(
+        dono.token,
+        http().post(`/pacientes/${pid}/escalas/${registada.id}/invalidar`),
+      ).expect(200),
+    );
+
+    const antes = await lerTudo(dono, pid);
+    expect(antes.escalas).toHaveLength(2);
+
+    await excluir(dono, pid).expect(200);
+    const t = await lerTudo(dono, pid);
+
+    // MESMAS linhas: conteudo trocado por tombstone valido (o cracha nao decifra mais em lugar
+    // nenhum) e instrumento/datas/estado idênticos aos de antes, linha por linha.
+    expect(t.escalas).toHaveLength(2);
+    for (const e of t.escalas) {
+      const antesLinha = antes.escalas.find((x) => x.id === e.id)!;
+      expect(
+        cripto.decifrar(
+          dono.clinicaId,
+          e.conteudoCifrado,
+          aadDe('EscalaAplicacao', 'conteudoCifrado', e.id, dono.psicologoId),
+        ),
+      ).toBe(TOMB_CONTEUDO);
+      expect(e.conteudoCifrado).not.toBe(antesLinha.conteudoCifrado);
+      const semCifra = (x: typeof e) => {
+        const copia: Record<string, unknown> = { ...x };
+        delete copia.conteudoCifrado;
+        return copia;
+      };
+      expect(semCifra(e)).toEqual(semCifra(antesLinha));
+    }
+    // A INVALIDADA continua INVALIDADA com a MESMA data; a VIGENTE segue sem data.
+    const iv = t.escalas.find((x) => x.id === registada.id)!;
+    expect(iv.estado).toBe('INVALIDADA');
+    expect(iv.invalidadoEm).toEqual(new Date(done.invalidadoEm));
+    expect(t.escalas.find((x) => x.id === viva.id)!.invalidadoEm).toBeNull();
+
+    // A serie nao e mais livel: GET no anonimizado = o MESMO 404 do inexistente. POST novo
+    // no anonimizado: o MESMO 404 e zero linha nova (o service barra; a barreira real de
+    // INSERT e o trigger escala_aplicacao_paciente_excluido, coberto no escalas-rls).
+    const serie = await com(
+      dono.token,
+      http().get(`/pacientes/${pid}/escalas`),
+    ).expect(404);
+    const serieFalsa = await com(
+      dono.token,
+      http().get(`/pacientes/${randomUUID()}/escalas`),
+    ).expect(404);
+    expect(serie.body).toEqual(serieFalsa.body);
+    const corpoValido = {
+      instrumento: 'GAD7',
+      aplicadaEm: diaUtc(new Date()),
+      respostas: GAD7_CRACHA,
+    };
+    const novo = await com(dono.token, http().post(`/pacientes/${pid}/escalas`))
+      .send(corpoValido)
+      .expect(404);
+    const novoFalso = await com(
+      dono.token,
+      http().post(`/pacientes/${randomUUID()}/escalas`),
+    )
+      .send(corpoValido)
+      .expect(404);
+    expect(novo.body).toEqual(novoFalso.body);
+    expect((await lerTudo(dono, pid)).escalas).toHaveLength(2);
+
+    // Nenhum cracha sobra em nenhuma coluna decifrada (varredura dos PROIBIDOS) + trilha 1.
+    const claros = decifrarTudo(dono, t).join('\n');
+    for (const proibido of PROIBIDOS) {
+      expect(claros).not.toContain(proibido);
+    }
+    expect(t.exclusoes).toHaveLength(1);
+  });
+
   // SessaoManual (item 81, spec 8): metadado de datas em claro — sobrevive a anonimizacao
   // INTACTO ao lado do tombstone (igual Compromisso: datas nao identificam sem o paciente) e
   // POST novo no anonimizado e o MESMO 404 (o service barra; a barreira real e o trigger de
@@ -922,8 +1043,18 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     await com(dono.token, http().post(`/pacientes/${p.pid}/pendencias`))
       .send({ tipo: 'PENDENCIA', texto: PEND_TEXTO })
       .expect(201);
+    // Escala no mesmo paciente: mesma prova para a quarta irma (anonimizar_escala roda
+    // na MESMA transacao e o tombstone dela tambem tem de ser desfeito pelo rollback).
+    await com(dono.token, http().post(`/pacientes/${p.pid}/escalas`))
+      .send({
+        instrumento: 'PHQ9',
+        aplicadaEm: new Date().toISOString().slice(0, 10),
+        respostas: [1, 1, 1, 1, 1, 1, 1, 1, 0],
+      })
+      .expect(201);
     const antes = await lerTudo(dono, p.pid);
     expect(antes.pendencias).toHaveLength(1);
+    expect(antes.escalas).toHaveLength(1);
     jest
       .spyOn(app.get(AuditoriaService), 'registrar')
       .mockRejectedValueOnce(new Error('falha simulada'));
@@ -937,6 +1068,7 @@ describe('POST /pacientes/:id/excluir (item 26, LGPD)', () => {
     expect(depois.geracoes).toEqual(antes.geracoes);
     // Mesma cifra original (o texto clinico segue vivo: nada da anonimizacao pegou).
     expect(depois.pendencias).toEqual(antes.pendencias);
+    expect(depois.escalas).toEqual(antes.escalas);
     expect(depois.exclusoes).toHaveLength(0);
     await com(dono.token, http().get(`/pacientes/${p.pid}`)).expect(200);
     // E a exclusao, feita de novo, funciona.

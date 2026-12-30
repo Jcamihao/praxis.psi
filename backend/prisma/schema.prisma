@@ -89,6 +89,7 @@ model Paciente {
   compromissos        Compromisso[]
   sessoesManuais      SessaoManual[]
   pendencias          Pendencia[]
+  escalasAplicacao    EscalaAplicacao[]
 
   // Alvo das FKs compostas das filhas (sessao, documento...): inclui o dono.
   @@unique([id, psicologoId, clinicaId])
@@ -379,6 +380,32 @@ model Pendencia {
   @@unique([id, psicologoId, clinicaId])
   // A lista da ficha: abertas por dataAlvo no app, criadoEm decide o resto; inclui o dono.
   @@index([clinicaId, psicologoId, pacienteId, estado, criadoEm])
+}
+
+// Escalas Clinicas (item 83): aplicacoes de PHQ-9/GAD-7 registradas pelo psicologo na sessao, uma
+// linha por aplicacao. As respostas sao o UNICO conteudo, CIFRADO por clinica (AAD
+// EscalaAplicacao|conteudoCifrado|id|psicologoId, mesmo caminho do PassaporteResposta e da
+// Pendencia); o id nasce no app porque entra no AAD. O total NAO e armazenado: recalculado das
+// respostas na leitura. Conteudo imutavel (grants de coluna), transicao so VIGENTE -> INVALIDADA
+// (trigger), INSERT so nasce VIGENTE (policy), sem DELETE para o app: tudo no banco, nao aqui.
+model EscalaAplicacao {
+  id              String    @id
+  clinicaId       String
+  psicologoId     String
+  pacienteId      String
+  paciente        Paciente  @relation(fields: [pacienteId, psicologoId, clinicaId], references: [id, psicologoId, clinicaId], onDelete: Restrict)
+  instrumento     String
+  aplicadaEm      DateTime
+  conteudoCifrado String
+  estado          String    @default("VIGENTE")
+  invalidadoEm    DateTime?
+  criadoEm        DateTime  @default(now())
+
+  // Alvo de FK futura (mesmo padrao dos irmaos); inclui o dono.
+  @@unique([id, psicologoId, clinicaId])
+  // A serie do grafico da ficha: por instrumento, aplicadaEm asc; inclui o dono.
+  // map explicito: o nome automatico passa de 63 bytes e o Postgres truncaria (deriva eterna no migrate diff).
+  @@index([clinicaId, psicologoId, pacienteId, instrumento, aplicadaEm], map: "EscalaAplicacao_clinicaId_psicologoId_pacienteId_instrument_idx")
 }
 
 // Transferencia de pacientes (item 67): pedido do ADMIN, aceite do DESTINO, lotes executados pelo

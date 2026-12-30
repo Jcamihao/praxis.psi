@@ -53,6 +53,10 @@ export const ACOES = [
   // id da pendencia. Nunca texto (a trilha so grava ids e constantes).
   'CRIOU_PENDENCIA',
   'CONCLUIU_PENDENCIA',
+  // Escalas Clinicas (item 83): registro e invalidacao de aplicacoes. RECURSO 'Escalas',
+  // recursoId = id da aplicacao. Nunca respostas (a trilha so grava ids e constantes).
+  'REGISTROU_ESCALA',
+  'INVALIDOU_ESCALA',
 ] as const;
 export const RECURSOS = [
   'Paciente',
@@ -68,6 +72,7 @@ export const RECURSOS = [
   'Compromisso',
   'Retornos',
   'Pendencias',
+  'Escalas',
 ] as const;
 export type AcaoAuditoria = (typeof ACOES)[number];
 export type RecursoAuditado = (typeof RECURSOS)[number];

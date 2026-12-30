@@ -104,6 +104,10 @@ export async function apagarClinicas(ids: string[]) {
           // apaga so sob a policy dono_delete (flag ja ligada). Sem trigger de imutabilidade no
           // DELETE: a de transicao e de UPDATE e nao barra limpeza.
           await tx.pendencia.deleteMany({ where: { psicologoId } });
+          // EscalaAplicacao (item 83): filha de Paciente (FK RESTRICT) e sem DELETE para o app; o
+          // dono apaga so sob a policy dono_delete (flag ja ligada). A trigger de transicao e de
+          // UPDATE e nao barra limpeza.
+          await tx.escalaAplicacao.deleteMany({ where: { psicologoId } });
           await tx.documento.deleteMany({ where: { psicologoId } });
           await tx.paciente.deleteMany({ where: { psicologoId } });
           // Sessao (item 46): FK RESTRICT para Psicologo, sem DELETE para o app.

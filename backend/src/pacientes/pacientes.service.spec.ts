@@ -327,6 +327,7 @@ function montarExcluir(opcoes: {
   geracoes?: string[];
   respostasPass?: string[];
   pendencias?: string[];
+  escalas?: string[];
   funcao?: () => Promise<unknown>;
 }) {
   process.env.PRAXIS_MASTER_KEY = '0123456789abcdef'.repeat(4);
@@ -356,6 +357,11 @@ function montarExcluir(opcoes: {
         Promise.resolve((opcoes.pendencias ?? []).map((id) => ({ id }))),
       ),
     },
+    escalaAplicacao: {
+      findMany: jest.fn(() =>
+        Promise.resolve((opcoes.escalas ?? []).map((id) => ({ id }))),
+      ),
+    },
     $queryRaw: jest.fn(
       (_strings: TemplateStringsArray, ...valores: unknown[]) =>
         chamadaFuncao(...valores),
@@ -382,6 +388,7 @@ const DOC_B = randomUUID();
 const GER_A = randomUUID();
 const PASSA_A = randomUUID();
 const PEND_A = randomUUID();
+const ESC_A = randomUUID();
 
 describe('PacientesService.excluir', () => {
   it('filtra documentos e geracoes pelo token; 1 transacao', async () => {
@@ -552,6 +559,43 @@ describe('PacientesService.excluir', () => {
         user.clinicaId,
         ficha[PEND_A],
         aadDe('Pendencia', 'textoCifrado', DOC_A, user.psicologoId),
+      ),
+    ).toThrow();
+  });
+
+  it('escala (item 83): filtra pelo dono e a funcao irma recebe o tombstone com o AAD da linha (4a chamada da transacao)', async () => {
+    const { tx, chamadaFuncao, service, cripto } = montarExcluir({
+      docs: [],
+      geracoes: [],
+      escalas: [ESC_A],
+    });
+    await service.excluir(user, PID);
+    expect(tx.escalaAplicacao.findMany.mock.calls[0][0].where).toEqual({
+      pacienteId: PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    });
+    // 4a chamada = anonimizar_escala(id, {id: cifra}) na MESMA transacao, depois das irmas.
+    const [pacienteId, escalaJson] = chamadaFuncao.mock.calls[3] as [
+      string,
+      string,
+    ];
+    expect(pacienteId).toBe(PID);
+    const escala = JSON.parse(escalaJson) as Record<string, string>;
+    expect(Object.keys(escala)).toEqual([ESC_A]);
+    expect(
+      cripto.decifrar(
+        user.clinicaId,
+        escala[ESC_A],
+        aadDe('EscalaAplicacao', 'conteudoCifrado', ESC_A, user.psicologoId),
+      ),
+    ).toBe('Conteudo excluido a pedido (LGPD)');
+    // O tombstone e vinculado a PROPRIA linha: com AAD de outro id nao decifra.
+    expect(() =>
+      cripto.decifrar(
+        user.clinicaId,
+        escala[ESC_A],
+        aadDe('EscalaAplicacao', 'conteudoCifrado', PEND_A, user.psicologoId),
       ),
     ).toThrow();
   });
@@ -744,6 +788,7 @@ function montarExportar(
     convitesPass?: object[];
     respostasPass?: object[];
     pendencias?: object[];
+    escalas?: object[];
     sessoesMan?: object[];
   } = {},
 ) {
@@ -778,6 +823,7 @@ function montarExportar(
     passaporteConvite: { findMany: filtra(dados.convitesPass) },
     passaporteResposta: { findMany: filtra(dados.respostasPass) },
     pendencia: { findMany: filtra(dados.pendencias) },
+    escalaAplicacao: { findMany: filtra(dados.escalas) },
     sessaoManual: { findMany: filtra(dados.sessoesMan) },
   };
   const tenant = {
@@ -861,6 +907,8 @@ describe('PacientesService.exportar', () => {
         'convites',
         'convitesPassaporte',
         'documentos',
+        // item 83: escalas clinicas decifradas (com as respostas) no arquivo.
+        'escalas',
         'geradoEm',
         'paciente',
         // item 82: combinados e pendencias decifrados no arquivo.
@@ -1210,6 +1258,207 @@ describe('PacientesService.exportar', () => {
         criadoEm: DATA_EXP,
       },
     ]);
+  });
+
+  // Escalas (item 83): as respostas saem DECIFRADAS e total/severidade/alerta sao RECALCULADOS
+  // das respostas (as funcoes puras do modulo escalas), com aplicadaEm em 'AAAA-MM-DD' e
+  // invalidadoEm em ISO completo.
+  it('escala (item 83): filtra pelo dono; respostas decifradas, pontuacao recalculada, invalidada com ISO', async () => {
+    const cripto = criptoDeTeste();
+    const id = randomUUID();
+    const respostasPhq9 = [0, 1, 3, 2, 3, 1, 0, 1, 3];
+    const linha = {
+      id,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      pacienteId: EXP_PID,
+      instrumento: 'PHQ9',
+      aplicadaEm: DATA_EXP,
+      conteudoCifrado: cifrarAad(
+        cripto,
+        JSON.stringify({ respostas: respostasPhq9 }),
+        'EscalaAplicacao',
+        'conteudoCifrado',
+        id,
+      ),
+      estado: 'INVALIDADA',
+      invalidadoEm: DATA_EXP,
+      criadoEm: DATA_EXP,
+    };
+    const outro = randomUUID();
+    const { service, tx } = montarExportar(cripto, {
+      escalas: [
+        linha,
+        {
+          ...linha,
+          id: outro,
+          conteudoCifrado: 'fora',
+          pacienteId: EXP_OUTRO_PID,
+        },
+      ],
+    });
+    const r = await service.exportar(user, EXP_PID);
+    const dono = {
+      pacienteId: EXP_PID,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+    };
+    expect(tx.escalaAplicacao.findMany.mock.calls[0][0].where).toEqual(dono);
+    // Linha de outro paciente filtrada pelo where. O cracha sai DECIFRADO com o AAD da
+    // propria linha e a pontuacao vem das respostas (14 = MODERADO; item 9 = 3 alerta).
+    expect(r.escalas).toEqual([
+      {
+        instrumento: 'PHQ9',
+        aplicadaEm: DATA_EXP.toISOString().slice(0, 10),
+        respostas: respostasPhq9,
+        total: 14,
+        severidade: 'MODERADO',
+        alertaAutolesao: true,
+        estado: 'INVALIDADA',
+        invalidadoEm: DATA_EXP.toISOString(),
+      },
+    ]);
+  });
+
+  it('escala vigente: invalidadoEm null e nada de ISO onde e dia (GAD-7 sem item de autolesao)', async () => {
+    const cripto = criptoDeTeste();
+    const id = randomUUID();
+    const respostasGad7 = [0, 2, 1, 1, 2, 0, 1];
+    const { service } = montarExportar(cripto, {
+      escalas: [
+        {
+          id,
+          clinicaId: user.clinicaId,
+          psicologoId: user.psicologoId,
+          pacienteId: EXP_PID,
+          instrumento: 'GAD7',
+          aplicadaEm: DATA_EXP,
+          conteudoCifrado: cifrarAad(
+            cripto,
+            JSON.stringify({ respostas: respostasGad7 }),
+            'EscalaAplicacao',
+            'conteudoCifrado',
+            id,
+          ),
+          estado: 'VIGENTE',
+          invalidadoEm: null,
+          criadoEm: DATA_EXP,
+        },
+      ],
+    });
+    const r = await service.exportar(user, EXP_PID);
+    expect(r.escalas).toEqual([
+      {
+        instrumento: 'GAD7',
+        aplicadaEm: DATA_EXP.toISOString().slice(0, 10),
+        respostas: respostasGad7,
+        total: 7,
+        severidade: 'MODERADO',
+        alertaAutolesao: false,
+        estado: 'VIGENTE',
+        invalidadoEm: null,
+      },
+    ]);
+  });
+
+  it('escala que nao decifra (cifrado de outra linha): 500, sem auditoria e sem o cracha no log', async () => {
+    const cripto = criptoDeTeste();
+    const a = randomUUID();
+    const b = randomUUID();
+    const cifraB = cifrarAad(
+      cripto,
+      JSON.stringify({ respostas: [0, 1, 1, 1, 1, 1, 1, 1, 1] }),
+      'EscalaAplicacao',
+      'conteudoCifrado',
+      b,
+    );
+    const quebrada = {
+      id: a,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      pacienteId: EXP_PID,
+      instrumento: 'PHQ9',
+      aplicadaEm: DATA_EXP,
+      conteudoCifrado: cifraB, // AAD da linha B no lugar do A: nao decifra (fail-closed).
+      estado: 'VIGENTE',
+      invalidadoEm: null,
+      criadoEm: DATA_EXP,
+    };
+    const { service, registrar } = montarExportar(cripto, {
+      escalas: [quebrada],
+    });
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const erro = await service.exportar(user, EXP_PID).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(InternalServerErrorException);
+    expect(registrar).not.toHaveBeenCalled();
+    expect(JSON.stringify(log.mock.calls)).not.toContain('respostas');
+    log.mockRestore();
+  });
+
+  it('cracha que decifra mas nao e cracha (linha corrompida): mesmo 500, nunca lista parcial', async () => {
+    const cripto = criptoDeTeste();
+    const id = randomUUID();
+    const quebrada = {
+      id,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      pacienteId: EXP_PID,
+      instrumento: 'PHQ9',
+      aplicadaEm: DATA_EXP,
+      // Abre com o AAD certo mas o conteudo nao e o cracha de 9 notas: fail-closed igual
+      // ao da nota do passaporte que nao e numero.
+      conteudoCifrado: cifrarAad(
+        cripto,
+        JSON.stringify({ respostas: [0, 1, 2] }),
+        'EscalaAplicacao',
+        'conteudoCifrado',
+        id,
+      ),
+      estado: 'VIGENTE',
+      invalidadoEm: null,
+      criadoEm: DATA_EXP,
+    };
+    const { service, registrar } = montarExportar(cripto, {
+      escalas: [quebrada],
+    });
+    const log = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const erro = await service.exportar(user, EXP_PID).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(InternalServerErrorException);
+    expect(registrar).not.toHaveBeenCalled();
+    log.mockRestore();
+  });
+
+  it('mais de 2000 escalas = 413 com a MESMA mensagem fixa, sem montar nada, sem auditoria', async () => {
+    const cripto = criptoDeTeste();
+    const base = {
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      pacienteId: EXP_PID,
+      instrumento: 'PHQ9',
+      aplicadaEm: DATA_EXP,
+      conteudoCifrado: 'fora',
+      estado: 'VIGENTE',
+      invalidadoEm: null,
+      criadoEm: DATA_EXP,
+    };
+    const muitas = Array.from({ length: 2001 }, () => ({
+      ...base,
+      id: randomUUID(),
+    }));
+    const { service, registrar, tx } = montarExportar(cripto, {
+      escalas: muitas,
+    });
+    const erro = await service.exportar(user, EXP_PID).catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(PayloadTooLargeException);
+    expect((erro as Error).message).toBe(
+      'Paciente com historico grande demais para exportar de uma vez',
+    );
+    expect(tx.escalaAplicacao.findMany.mock.calls[0][0].take).toBe(2001);
+    expect(registrar).not.toHaveBeenCalled();
   });
 
   it('pendencia que nao decifra (cifrado de outra linha): 500, sem auditoria e sem o texto no log', async () => {

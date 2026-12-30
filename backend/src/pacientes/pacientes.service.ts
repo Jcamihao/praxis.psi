@@ -11,6 +11,7 @@ import {
 import {
   Prisma,
   type Documento,
+  type EscalaAplicacao,
   type Paciente,
   type Pendencia,
   type PassaporteResposta,
@@ -22,6 +23,13 @@ import {
   aadDe,
   CriptografiaService,
 } from '../criptografia/criptografia.service';
+import {
+  alertaDe,
+  calcularTotal,
+  ESCALAS,
+  faixaDe,
+  type InstrumentoEscala,
+} from '../escalas/escalas.service';
 import { aadGeracao } from '../geracao-ia/geracao-ia.tipos';
 import { TenantPrismaService } from '../prisma/tenant-prisma.service';
 import type { CriarPacienteDto, EditarPacienteDto } from './pacientes.dto';
@@ -228,6 +236,14 @@ export class PacientesService {
         orderBy: { criadoEm: 'asc' },
         take: TETO_EXPORTACAO + 1,
       });
+      // Escalas Clinicas (item 83): as respostas cifradas saem DECIFRADAS no arquivo (direito
+      // de copia — o titular tem direito as respostas, nao so ao total). Ordem da serie da
+      // ficha: aplicadaEm asc, empate criadoEm asc. Fail-closed e teto iguais aos do passaporte.
+      const escalas = await tx.escalaAplicacao.findMany({
+        where: dono,
+        orderBy: [{ aplicadaEm: 'asc' }, { criadoEm: 'asc' }],
+        take: TETO_EXPORTACAO + 1,
+      });
       // SessaoManual (item 81): metadado de datas em claro (nada cifrado, mesmo regime do
       // restante). Sai no MESMO formato ISO que o POST devolve (meia-noite UTC).
       const sessoesManuais = await tx.sessaoManual.findMany({
@@ -243,6 +259,7 @@ export class PacientesService {
         convitesPassaporte.length > TETO_EXPORTACAO ||
         respostasPassaporte.length > TETO_EXPORTACAO ||
         pendencias.length > TETO_EXPORTACAO ||
+        escalas.length > TETO_EXPORTACAO ||
         sessoesManuais.length > TETO_EXPORTACAO
       ) {
         throw new PayloadTooLargeException(EXPORTACAO_GRANDE);
@@ -310,6 +327,12 @@ export class PacientesService {
           concluidoEm: p.concluidoEm,
           criadoEm: p.criadoEm,
         })),
+        // Escalas clinicas decifradas (item 83, spec 8): as respostas vao INTEIRAS no arquivo
+        // (direito de copia) e total/severidade/alerta sao RECALCULADOS das respostas com as
+        // funcoes puras do modulo escalas (fonte unica — nada armazenado, nada duplicado).
+        // `aplicadaEm` e o dia 'AAAA-MM-DD' (o mesmo formato do POST); `invalidadoEm` e ISO
+        // completo ou null (o mesmo formato do invalidar). Ordem: aplicadaEm asc.
+        escalas: escalas.map((e) => this.escalaExportada(e)),
         // Forma fixa do spec 8: so a data, no MESMO formato ISO que o POST devolve.
         sessoesManuais: sessoesManuais.map((s) => ({
           realizadaEm: s.realizadaEm.toISOString(),
@@ -384,6 +407,54 @@ export class PacientesService {
       throw new InternalServerErrorException();
     }
     return nota;
+  }
+
+  // Escala da exportacao (item 83, spec 8): abre o { respostas } com o AAD do gravador
+  // (EscalasService.registrar: EscalaAplicacao|conteudoCifrado|id|psicologoId), revalida o
+  // cracha (comprimento do instrumento, notas inteiras 0-3) e RECALCULA total/severidade/
+  // alerta com as funcoes puras do modulo escalas — nada duplicado daqui. Linha que nao abre
+  // (cifra trocada, AAD alheio, cracha furado) = o MESMO 500 generico das irmas: nunca arquivo
+  // parcial. So o nome do erro vai para o log, nunca o conteudo.
+  private escalaExportada(l: EscalaAplicacao) {
+    const escala = ESCALAS[l.instrumento as InstrumentoEscala];
+    let respostas: number[];
+    try {
+      if (!escala) throw new Error('instrumento desconhecido');
+      const aberto = JSON.parse(
+        this.cripto.decifrar(
+          l.clinicaId,
+          l.conteudoCifrado,
+          aadDe('EscalaAplicacao', 'conteudoCifrado', l.id, l.psicologoId),
+        ),
+      ) as { respostas?: unknown };
+      const v = aberto.respostas;
+      if (
+        !Array.isArray(v) ||
+        v.length !== escala.itens ||
+        !v.every(
+          (n) =>
+            typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 3,
+        )
+      ) {
+        throw new Error('cracha invalido');
+      }
+      respostas = v as number[];
+    } catch (erro) {
+      this.logger.error(`falha ao decifrar escala: ${(erro as Error).name}`);
+      throw new InternalServerErrorException();
+    }
+    const instrumento = l.instrumento as InstrumentoEscala;
+    const total = calcularTotal(respostas);
+    return {
+      instrumento,
+      aplicadaEm: l.aplicadaEm.toISOString().slice(0, 10),
+      respostas,
+      total,
+      severidade: faixaDe(instrumento, total),
+      alertaAutolesao: alertaDe(instrumento, respostas),
+      estado: l.estado as 'VIGENTE' | 'INVALIDADA',
+      invalidadoEm: l.invalidadoEm ? l.invalidadoEm.toISOString() : null,
+    };
   }
 
   // Exclusao por ANONIMIZACAO (LGPD, item 26). Tudo numa transacao: a funcao SQL troca o
@@ -470,6 +541,28 @@ export class PacientesService {
           );
         }
         await tx.$queryRaw`SELECT 1 FROM (SELECT anonimizar_pendencia(${id}, ${JSON.stringify(tombFicha)}::jsonb)) AS t`;
+        // Escalas Clinicas (item 83): mesma transacao, logo depois. O conteudo cifrado de cada
+        // aplicacao (VIGENTE OU INVALIDADA) vira tombstone com AAD proprio da linha (nunca
+        // reaproveitado); instrumento, aplicadaEm, estado, invalidadoEm e criadoEm ficam
+        // intactos na funcao irma.
+        const escalasApp = await tx.escalaAplicacao.findMany({
+          where: { pacienteId: id, ...dono },
+          select: { id: true },
+        });
+        const tombEscalas: Record<string, string> = {};
+        for (const esc of escalasApp) {
+          tombEscalas[esc.id] = this.cripto.cifrar(
+            user.clinicaId,
+            TOMBSTONE_CONTEUDO,
+            aadDe(
+              'EscalaAplicacao',
+              'conteudoCifrado',
+              esc.id,
+              user.psicologoId,
+            ),
+          );
+        }
+        await tx.$queryRaw`SELECT 1 FROM (SELECT anonimizar_escala(${id}, ${JSON.stringify(tombEscalas)}::jsonb)) AS t`;
         // Trilha na MESMA transacao: se ela falhar, a exclusao inteira desfaz.
         await this.auditoria.registrar(tx, user, 'EXCLUIU', 'Paciente', id);
         return linha.excluidoEm;

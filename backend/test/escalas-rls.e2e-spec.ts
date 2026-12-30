@@ -206,6 +206,10 @@ describe('EscalaAplicacao: estrutura no banco', () => {
       SELECT policyname FROM pg_policies
       WHERE tablename = 'EscalaAplicacao' ORDER BY policyname`;
     expect(p.map((x) => x.policyname)).toEqual([
+      // escala_aplicacao_anonimizar_update (20270103120000): so do dono, so com a flag da
+      // funcao irma anonimizar_escala (molde exato de pendencia_anonimizar_update em
+      // 20261231120000) — a quarta irma da anonimizacao LGPD.
+      'escala_aplicacao_anonimizar_update',
       'escala_aplicacao_dono_delete',
       'escala_aplicacao_dono_select',
       'escala_aplicacao_dono_update',

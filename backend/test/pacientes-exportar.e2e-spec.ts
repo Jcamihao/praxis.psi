@@ -164,11 +164,14 @@ beforeAll(async () => {
   outraClinica = await novaClinica(email('outra'));
 });
 
+// Timeout explicito do hook: o cleanup apaga ~15 clinicas em serie e, com os 44 suites do
+// grupo paralelo no ar, os 30 s default do hook nao bastam (o mesmo flake que o handoff ja
+// registrou para carga paralela — aqui so o teto do hook mudou, nada de teste).
 afterAll(async () => {
   await apagarClinicas(app, criadas);
   await app.close();
   process.env = envAntes;
-});
+}, 180_000);
 
 describe('GET /pacientes/:id/exportar (item 26, portabilidade)', () => {
   it('sem token: 401', async () => {
@@ -684,6 +687,163 @@ describe('GET /pacientes/:id/exportar: pendencias (item 82)', () => {
     const d = corpo<Exportado>(r);
     expect(d.pendencias).toHaveLength(1);
     expect(d.pendencias[0].texto).toBe('aberta do A');
+  });
+});
+
+describe('GET /pacientes/:id/exportar: escalas (item 83)', () => {
+  const diaUtc = (x: Date) => x.toISOString().slice(0, 10);
+  const diasAtras = (n: number) =>
+    diaUtc(new Date(Date.now() - n * 86_400_000));
+  const PHQ9_ALERTA = [0, 1, 3, 2, 3, 1, 0, 1, 3];
+  const GAD7_OK = [0, 2, 1, 1, 2, 0, 1];
+
+  type EscalaExportada = {
+    instrumento: string;
+    aplicadaEm: string;
+    respostas: number[];
+    total: number;
+    severidade: string;
+    alertaAutolesao: boolean;
+    estado: string;
+    invalidadoEm: string | null;
+  };
+  type Exportado = { escalas: EscalaExportada[] };
+
+  const registrarEscala = (u: Usuario, pid: string, corpoE: object) =>
+    com(u.token, http().post(`/pacientes/${pid}/escalas`)).send(corpoE);
+
+  it('escalas decifradas no arquivo (com as respostas), pontuacao recalculada, invalidada com ISO; sem chave cifrada', async () => {
+    const dono = await novaClinica(email('esc83'));
+    const pid = await criarPaciente(dono);
+    await registrarEscala(dono, pid, {
+      instrumento: 'PHQ9',
+      aplicadaEm: diasAtras(30),
+      respostas: PHQ9_ALERTA,
+    }).expect(201);
+    const gad = corpo<{ id: string }>(
+      await registrarEscala(dono, pid, {
+        instrumento: 'GAD7',
+        aplicadaEm: diasAtras(10),
+        respostas: GAD7_OK,
+      }).expect(201),
+    );
+    const done = corpo<{ invalidadoEm: string }>(
+      await com(
+        dono.token,
+        http().post(`/pacientes/${pid}/escalas/${gad.id}/invalidar`),
+      ).expect(200),
+    );
+
+    const r = await exportar(dono, pid).expect(200);
+    const d = corpo<Exportado>(r);
+    expect(d.escalas).toHaveLength(2);
+    expect(Object.keys(d.escalas[0]).sort()).toEqual([
+      'alertaAutolesao',
+      'aplicadaEm',
+      'estado',
+      'instrumento',
+      'invalidadoEm',
+      'respostas',
+      'severidade',
+      'total',
+    ]);
+    // Ordem aplicadaEm asc (a serie do grafico); o dia sai no formato do POST, sem hora.
+    expect(d.escalas[0]).toEqual({
+      instrumento: 'PHQ9',
+      aplicadaEm: diasAtras(30),
+      respostas: PHQ9_ALERTA,
+      total: 14,
+      severidade: 'MODERADO',
+      alertaAutolesao: true,
+      estado: 'VIGENTE',
+      invalidadoEm: null,
+    });
+    expect(d.escalas[1]).toEqual({
+      instrumento: 'GAD7',
+      aplicadaEm: diasAtras(10),
+      respostas: GAD7_OK,
+      total: 7,
+      severidade: 'MODERADO',
+      alertaAutolesao: false,
+      estado: 'INVALIDADA',
+      invalidadoEm: done.invalidadoEm,
+    });
+    // ISO de verdade no invalidadoEm (round-trip) e nada de coluna cifrada/token no arquivo.
+    expect(new Date(d.escalas[1].invalidadoEm!).toISOString()).toBe(
+      d.escalas[1].invalidadoEm,
+    );
+    expect(r.text).not.toMatch(/token|hash|Cifrado/i);
+  });
+
+  it('paciente sem escala: a chave existe e vem vazia', async () => {
+    const dono = await novaClinica(email('esc83vazio'));
+    const pid = await criarPaciente(dono);
+    const d = corpo<Exportado>(await exportar(dono, pid).expect(200));
+    expect(d.escalas).toEqual([]);
+  });
+
+  it('escalas de OUTRO paciente do mesmo psicologo ficam fora do arquivo', async () => {
+    const dono = await novaClinica(email('esc83viz'));
+    const a = await criarPaciente(dono);
+    const b = await criarPaciente(dono);
+    await registrarEscala(dono, a, {
+      instrumento: 'GAD7',
+      aplicadaEm: diaUtc(new Date()),
+      respostas: GAD7_OK,
+    }).expect(201);
+    await registrarEscala(dono, b, {
+      instrumento: 'GAD7',
+      aplicadaEm: diaUtc(new Date()),
+      respostas: PHQ9_ALERTA.slice(0, 7),
+    }).expect(201);
+    const r = await exportar(dono, a).expect(200);
+    const d = corpo<Exportado>(r);
+    expect(d.escalas).toHaveLength(1);
+    expect(d.escalas[0].instrumento).toBe('GAD7');
+    expect(d.escalas[0].respostas).toEqual(GAD7_OK);
+  });
+
+  it('escala que nao decifra: 500 generico, sem arquivo parcial e sem auditoria EXPORTOU', async () => {
+    const dono = await novaClinica(email('esc83quebr'));
+    const pid = await criarPaciente(dono);
+    const primeira = corpo<{ id: string }>(
+      await registrarEscala(dono, pid, {
+        instrumento: 'PHQ9',
+        aplicadaEm: diasAtras(30),
+        respostas: PHQ9_ALERTA,
+      }).expect(201),
+    );
+    const segunda = corpo<{ id: string }>(
+      await registrarEscala(dono, pid, {
+        instrumento: 'GAD7',
+        aplicadaEm: diasAtras(10),
+        respostas: GAD7_OK,
+      }).expect(201),
+    );
+    // Troca o cifrado da primeira pelo da segunda: o AAD (id) nao confere mais — o MESMO
+    // molde do 'documento que nao decifra'. Escrita como dono (a policy do app nao deixa).
+    await comoOwner(
+      dono.clinicaId,
+      async (tx) => {
+        await tx.$executeRaw`SELECT set_config('app.limpeza_de_teste', '1', true)`;
+        const s = await tx.escalaAplicacao.findFirstOrThrow({
+          where: { id: segunda.id },
+        });
+        await tx.escalaAplicacao.update({
+          where: { id: primeira.id },
+          data: { conteudoCifrado: s.conteudoCifrado },
+        });
+      },
+      { psicologoId: dono.psicologoId },
+    );
+    const r = await exportar(dono, pid).expect(500);
+    expect(r.body).toEqual({
+      statusCode: 500,
+      message: 'Internal Server Error',
+    });
+    expect(r.headers['content-disposition']).toBeUndefined();
+    expect(JSON.stringify(r.body)).not.toContain('respostas');
+    expect(await exportacoesAuditadas(dono, pid)).toBe(0);
   });
 });
 

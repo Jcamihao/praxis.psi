@@ -49,6 +49,10 @@ export const ACOES = [
   'REGISTROU_SESSAO_MANUAL',
   'APAGOU_SESSAO_MANUAL',
   'AJUSTOU_RETORNO_DIAS',
+  // Ficha de Evolucao (item 82): combinados e pendencias. RECURSO 'Pendencias', recursoId =
+  // id da pendencia. Nunca texto (a trilha so grava ids e constantes).
+  'CRIOU_PENDENCIA',
+  'CONCLUIU_PENDENCIA',
 ] as const;
 export const RECURSOS = [
   'Paciente',
@@ -63,6 +67,7 @@ export const RECURSOS = [
   'IntegracaoGoogle',
   'Compromisso',
   'Retornos',
+  'Pendencias',
 ] as const;
 export type AcaoAuditoria = (typeof ACOES)[number];
 export type RecursoAuditado = (typeof RECURSOS)[number];

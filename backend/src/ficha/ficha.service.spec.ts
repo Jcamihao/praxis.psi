@@ -1,0 +1,503 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import {
+  BadRequestException,
+  InternalServerErrorException,
+  NotFoundException,
+} from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
+import { isUUID, validate } from 'class-validator';
+import {
+  aadDe,
+  CriptografiaService,
+} from '../criptografia/criptografia.service';
+import { relogio } from '../comum/relogio';
+import type { TenantPrismaService } from '../prisma/tenant-prisma.service';
+import { CriarPendenciaDto, ListarPendenciasQuery } from './ficha.dto';
+import { FichaService } from './ficha.service';
+
+const user = {
+  psicologoId: randomUUID(),
+  clinicaId: randomUUID(),
+  papel: 'PSICOLOGO' as const,
+  senhaProvisoria: false,
+};
+const dono = { clinicaId: user.clinicaId, psicologoId: user.psicologoId };
+const pacienteId = randomUUID();
+// Relogio CONGELADO fora de janela bissesta (licao do ledger do item 81): a janela de
+// +/- 2 anos e comparada POR DIA e as datas do teste sao puras.
+const AGORA = new Date('2026-12-27T12:00:00.000Z');
+
+// CriptografiaService REAL (chave aleatoria so deste arquivo): os testes de payload e de
+// leitura conferem o cifrado de verdade, e o AAD-swap lanca de verdade. O ambiente e
+// montado, o servico construido e o ambiente restaurado na hora (nao vaza para outros
+// specs que correm no mesmo worker).
+const cripto = (() => {
+  const antes = { ...process.env };
+  for (const k of [
+    'PRAXIS_MASTER_KEY',
+    'PRAXIS_MASTER_KEYS',
+    'PRAXIS_MASTER_KEY_ATUAL',
+  ]) {
+    delete process.env[k];
+  }
+  process.env.PRAXIS_MASTER_KEY = randomBytes(32).toString('hex');
+  try {
+    return new CriptografiaService();
+  } finally {
+    for (const k of Object.keys(process.env)) {
+      if (!(k in antes)) delete process.env[k];
+    }
+    Object.assign(process.env, antes);
+  }
+})();
+
+afterEach(() => jest.restoreAllMocks());
+
+// Linha viva como a SELECT do listar devolve (texto JÁ cifrado com o AAD da própria linha).
+type LinhaViva = {
+  id: string;
+  clinicaId: string;
+  psicologoId: string;
+  tipo: string;
+  textoCifrado: string;
+  dataAlvo: Date | null;
+  estado: string;
+  concluidoEm: Date | null;
+  criadoEm: Date;
+};
+
+function linha(
+  texto: string,
+  overrides: Partial<Omit<LinhaViva, 'textoCifrado'>> = {},
+): LinhaViva {
+  const base = {
+    id: randomUUID(),
+    clinicaId: user.clinicaId,
+    psicologoId: user.psicologoId,
+    tipo: 'COMBINADO',
+    dataAlvo: null as Date | null,
+    estado: 'ABERTO',
+    concluidoEm: null as Date | null,
+    criadoEm: new Date('2026-12-26T10:00:00.000Z'),
+  };
+  const l = { ...base, ...overrides };
+  return {
+    ...l,
+    textoCifrado: cripto.cifrar(
+      l.clinicaId,
+      texto,
+      aadDe('Pendencia', 'textoCifrado', l.id, l.psicologoId),
+    ),
+  };
+}
+
+// Banco FALSO sem RLS: prova os payloads EXATOS de INSERT/UPDATE, o WHERE condicional e a
+// forma das queries do listar (a defesa em profundidade do RLS e provada no e2e de acesso).
+function montar(
+  opts: {
+    achaPaciente?: boolean;
+    updateCount?: number;
+    abertas?: LinhaViva[];
+    concluidas?: LinhaViva[];
+  } = {},
+) {
+  jest.spyOn(relogio, 'agora').mockReturnValue(AGORA);
+  const tx = {
+    paciente: {
+      findFirst: jest.fn(() =>
+        Promise.resolve(
+          opts.achaPaciente === false ? null : { id: pacienteId },
+        ),
+      ),
+    },
+    pendencia: {
+      create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: data.id, tipo: data.tipo }),
+      ),
+      updateMany: jest.fn(() =>
+        Promise.resolve({ count: opts.updateCount ?? 1 }),
+      ),
+      findMany: jest.fn((args: { where: { estado: string } }) =>
+        Promise.resolve(
+          args.where.estado === 'ABERTO'
+            ? (opts.abertas ?? [])
+            : (opts.concluidas ?? []),
+        ),
+      ),
+    },
+  };
+  const tenant = {
+    runComoUsuario: jest.fn(
+      (_u: object, fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    ),
+  };
+  const registrar = jest.fn(() => Promise.resolve());
+  const service = new FichaService(
+    tenant as unknown as TenantPrismaService,
+    cripto,
+    { registrar },
+  );
+  return { tx, service, registrar };
+}
+
+describe('FichaService.criar', () => {
+  const TEXTO = 'Retomar o exercicio de respiracao toda terca';
+
+  it('insere com id do app, texto CIFRADO com o AAD da linha, dataAlvo em meia-noite UTC; devolve {id,tipo,estado}; audita na MESMA transacao; o texto cru nunca aparece no payload nem na trilha', async () => {
+    const { tx, service, registrar } = montar();
+    const r = await service.criar(user, pacienteId, {
+      tipo: 'COMBINADO',
+      texto: TEXTO,
+      dataAlvo: '2027-01-01',
+    });
+    const chamada = tx.pendencia.create.mock.calls[0][0].data;
+    const { id: idGerado, textoCifrado, ...resto } = chamada;
+    expect(resto).toEqual({
+      ...dono,
+      pacienteId,
+      tipo: 'COMBINADO',
+      dataAlvo: new Date('2027-01-01T00:00:00.000Z'),
+    });
+    expect(typeof idGerado).toBe('string');
+    expect(typeof textoCifrado).toBe('string');
+    expect(isUUID(idGerado as string)).toBe(true);
+    // O cifrado e real: decifra com o AAD da PROPRIA linha (tabela|coluna|id|psicologoId).
+    expect(
+      cripto.decifrar(
+        user.clinicaId,
+        textoCifrado as string,
+        aadDe(
+          'Pendencia',
+          'textoCifrado',
+          idGerado as string,
+          user.psicologoId,
+        ),
+      ),
+    ).toBe(TEXTO);
+    // O texto cru NUNCA no payload.
+    expect(JSON.stringify(chamada)).not.toContain(TEXTO);
+    expect(r).toEqual({ id: idGerado, tipo: 'COMBINADO', estado: 'ABERTO' });
+    // Auditoria na mesma tx, so com o recursoId, sem texto.
+    expect(registrar).toHaveBeenCalledWith(
+      tx,
+      user,
+      'CRIOU_PENDENCIA',
+      'Pendencias',
+      idGerado,
+    );
+    expect(JSON.stringify(registrar.mock.calls)).not.toContain(TEXTO);
+  });
+
+  it('sem dataAlvo: INSERT com dataAlvo null', async () => {
+    const { tx, service } = montar();
+    await service.criar(user, pacienteId, { tipo: 'PENDENCIA', texto: TEXTO });
+    const chamada = tx.pendencia.create.mock.calls[0][0].data;
+    expect(chamada.dataAlvo).toBe(null);
+    expect(chamada.tipo).toBe('PENDENCIA');
+  });
+
+  it('janela POR DIA: hoje, hoje - 2 anos exato e hoje + 2 anos exato passam; um dia de cada lado vira 400 sem tocar no banco', async () => {
+    const { tx, service } = montar();
+    await expect(
+      service.criar(user, pacienteId, {
+        tipo: 'COMBINADO',
+        texto: TEXTO,
+        dataAlvo: '2026-12-27',
+      }),
+    ).resolves.toBeTruthy();
+    await expect(
+      service.criar(user, pacienteId, {
+        tipo: 'COMBINADO',
+        texto: TEXTO,
+        dataAlvo: '2024-12-27',
+      }),
+    ).resolves.toBeTruthy();
+    await expect(
+      service.criar(user, pacienteId, {
+        tipo: 'COMBINADO',
+        texto: TEXTO,
+        dataAlvo: '2028-12-27',
+      }),
+    ).resolves.toBeTruthy();
+    expect(tx.pendencia.create.mock.calls.length).toBe(3);
+    await expect(
+      service.criar(user, pacienteId, {
+        tipo: 'COMBINADO',
+        texto: TEXTO,
+        dataAlvo: '2024-12-26',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      service.criar(user, pacienteId, {
+        tipo: 'COMBINADO',
+        texto: TEXTO,
+        dataAlvo: '2028-12-28',
+      }),
+    ).rejects.toThrow(BadRequestException);
+    expect(tx.pendencia.create.mock.calls.length).toBe(3);
+  });
+
+  it('400 de data NAO ecoa o texto nem a data recebida', async () => {
+    const { service } = montar();
+    const erro = await service
+      .criar(user, pacienteId, {
+        tipo: 'COMBINADO',
+        texto: TEXTO,
+        dataAlvo: '2028-12-28',
+      })
+      .catch((e: unknown) => e);
+    expect((erro as Error).message).toBe('Data invalida');
+    expect((erro as Error).message).not.toContain(TEXTO);
+    expect((erro as Error).message).not.toContain('2028');
+  });
+
+  it('paciente alheio ou inexistente = 404 "Paciente nao encontrado", sem INSERT nem auditoria', async () => {
+    const { tx, service, registrar } = montar({ achaPaciente: false });
+    await expect(
+      service.criar(user, pacienteId, { tipo: 'COMBINADO', texto: TEXTO }),
+    ).rejects.toThrow(NotFoundException);
+    await expect(
+      service.criar(user, pacienteId, { tipo: 'COMBINADO', texto: TEXTO }),
+    ).rejects.toThrow('Paciente nao encontrado');
+    expect(tx.pendencia.create).not.toHaveBeenCalled();
+    expect(registrar).not.toHaveBeenCalled();
+  });
+});
+
+describe('FichaService.concluir', () => {
+  it('UPDATE condicional com estado=ABERTO no WHERE; data so {estado, concluidoEm=agora do relogio}; devolve {id, estado, concluidoEm ISO}; audita na mesma transacao', async () => {
+    const { tx, service, registrar } = montar();
+    const id = randomUUID();
+    const r = await service.concluir(user, pacienteId, id);
+    const args = tx.pendencia.updateMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      data: Record<string, unknown>;
+    };
+    expect(args.where).toEqual({ ...dono, id, pacienteId, estado: 'ABERTO' });
+    expect(args.data).toEqual({ estado: 'CONCLUIDO', concluidoEm: AGORA });
+    expect(r).toEqual({
+      id,
+      estado: 'CONCLUIDO',
+      concluidoEm: AGORA.toISOString(),
+    });
+    expect(registrar).toHaveBeenCalledWith(
+      tx,
+      user,
+      'CONCLUIU_PENDENCIA',
+      'Pendencias',
+      id,
+    );
+  });
+
+  it('0 linhas (inexistente, de colega ou JÁ concluída) = MESMO 404 "Pendencia nao encontrada", sem auditoria (sem oraculo de estado)', async () => {
+    const { service, registrar } = montar({ updateCount: 0 });
+    const erro = await service
+      .concluir(user, pacienteId, randomUUID())
+      .catch((e: unknown) => e);
+    expect(erro).toBeInstanceOf(NotFoundException);
+    expect((erro as Error).message).toBe('Pendencia nao encontrada');
+    expect(registrar).not.toHaveBeenCalled();
+  });
+
+  it('paciente fora: 404 "Paciente nao encontrado" e nenhum UPDATE', async () => {
+    const { tx, service } = montar({ achaPaciente: false });
+    await expect(
+      service.concluir(user, pacienteId, randomUUID()),
+    ).rejects.toThrow('Paciente nao encontrado');
+    expect(tx.pendencia.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('FichaService.listar', () => {
+  const itemEsperado = (l: LinhaViva, texto: string) => ({
+    id: l.id,
+    tipo: l.tipo,
+    texto,
+    dataAlvo: l.dataAlvo ? l.dataAlvo.toISOString() : null,
+    estado: l.estado,
+    concluidoEm: l.concluidoEm ? l.concluidoEm.toISOString() : null,
+    criadoEm: l.criadoEm.toISOString(),
+  });
+
+  it('default ABERTAS: so abertas, com dono no WHERE, dataAlvo asc NULLS LAST e criadoEm asc, teto 100; texto decifrado com o AAD da PROPRIA linha; sem o cifrado na resposta', async () => {
+    const a = linha('texto A', {
+      dataAlvo: new Date('2027-01-05T00:00:00.000Z'),
+    });
+    const b = linha('texto B');
+    const { tx, service } = montar({ abertas: [a, b] });
+    const r = await service.listar(user, pacienteId);
+    const args = tx.pendencia.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      orderBy: unknown;
+      take: number;
+    };
+    expect(args.where).toEqual({ ...dono, pacienteId, estado: 'ABERTO' });
+    expect(args.orderBy).toEqual([
+      { dataAlvo: { sort: 'asc', nulls: 'last' } },
+      { criadoEm: 'asc' },
+    ]);
+    expect(args.take).toBe(100);
+    // ABERTAS nao consulta concluidas.
+    expect(tx.pendencia.findMany.mock.calls.length).toBe(1);
+    expect(r).toEqual([itemEsperado(a, 'texto A'), itemEsperado(b, 'texto B')]);
+    // So as 7 chaves do contrato; nada de clinicaId/psicologoId/textoCifrado.
+    expect(Object.keys(r[0]).sort()).toEqual([
+      'concluidoEm',
+      'criadoEm',
+      'dataAlvo',
+      'estado',
+      'id',
+      'texto',
+      'tipo',
+    ]);
+    expect(JSON.stringify(r)).not.toContain('v1.');
+  });
+
+  it('CONCLUIDAS: so concluidas, ordem concluidoEm desc, teto 100', async () => {
+    const c = linha('concluida', {
+      estado: 'CONCLUIDO',
+      concluidoEm: new Date('2026-12-20T09:00:00.000Z'),
+    });
+    const { tx, service } = montar({ concluidas: [c] });
+    const r = await service.listar(user, pacienteId, 'CONCLUIDAS');
+    const args = tx.pendencia.findMany.mock.calls[0][0] as {
+      where: Record<string, unknown>;
+      orderBy: unknown;
+      take: number;
+    };
+    expect(args.where).toEqual({ ...dono, pacienteId, estado: 'CONCLUIDO' });
+    expect(args.orderBy).toEqual({ concluidoEm: 'desc' });
+    expect(args.take).toBe(100);
+    expect(r).toEqual([itemEsperado(c, 'concluida')]);
+  });
+
+  it('TODAS: abertas primeiro e concluidas completam o teto de 100 (take restante); com teto de abertas cheio, concluidas nem sao consultadas', async () => {
+    const a = linha('aberta');
+    const c1 = linha('concluida 1', {
+      estado: 'CONCLUIDO',
+      concluidoEm: new Date('2026-12-20T09:00:00.000Z'),
+    });
+    const { tx, service } = montar({ abertas: [a], concluidas: [c1] });
+    const r = await service.listar(user, pacienteId, 'TODAS');
+    expect(r.map((x) => x.texto)).toEqual(['aberta', 'concluida 1']);
+    const segunda = tx.pendencia.findMany.mock.calls[1][0] as {
+      where: Record<string, unknown>;
+      take: number;
+    };
+    expect(segunda.where).toEqual({ ...dono, pacienteId, estado: 'CONCLUIDO' });
+    expect(segunda.take).toBe(99);
+  });
+
+  it('TODAS com 100 abertas: resposta tem 100 e nenhuma segunda query', async () => {
+    const cheias = Array.from({ length: 100 }, (_, i) => linha(`cheia ${i}`));
+    const { tx, service } = montar({ abertas: cheias, concluidas: [] });
+    const r = await service.listar(user, pacienteId, 'TODAS');
+    expect(r.length).toBe(100);
+    expect(tx.pendencia.findMany.mock.calls.length).toBe(1);
+  });
+
+  it('exige o paciente antes de listar (404 Paciente nao encontrado)', async () => {
+    const { tx, service } = montar({ achaPaciente: false });
+    await expect(service.listar(user, pacienteId)).rejects.toThrow(
+      'Paciente nao encontrado',
+    );
+    expect(tx.pendencia.findMany).not.toHaveBeenCalled();
+  });
+
+  it('AAD-swap com a criptografia REAL: linha cifrada com o AAD de OUTRA linha nao decifra — o listar falha FECHADO (500 generico), nunca texto errado ou parcial', async () => {
+    const idA = randomUUID();
+    const idB = randomUUID();
+    const cifradoDeA = cripto.cifrar(
+      user.clinicaId,
+      'secredo A',
+      aadDe('Pendencia', 'textoCifrado', idA, user.psicologoId),
+    );
+    // Prova direta do GCM: o mesmo valor com o AAD da linha B lanca.
+    expect(() =>
+      cripto.decifrar(
+        user.clinicaId,
+        cifradoDeA,
+        aadDe('Pendencia', 'textoCifrado', idB, user.psicologoId),
+      ),
+    ).toThrow('falha ao decifrar');
+    // E pelo servico: a linha B carrega o cifrado de A (id diferente no AAD) -> 500.
+    const linhaB: LinhaViva = {
+      id: idB,
+      clinicaId: user.clinicaId,
+      psicologoId: user.psicologoId,
+      tipo: 'COMBINADO',
+      textoCifrado: cifradoDeA,
+      dataAlvo: null,
+      estado: 'ABERTO',
+      concluidoEm: null,
+      criadoEm: AGORA,
+    };
+    const { service } = montar({ abertas: [linhaB] });
+    await expect(service.listar(user, pacienteId)).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
+  });
+});
+
+describe('CriarPendenciaDto', () => {
+  const base = { tipo: 'COMBINADO', texto: 'combinado valido' };
+  const checar = async (corpo: Record<string, unknown>) =>
+    (await validate(plainToInstance(CriarPendenciaDto, corpo))).length === 0;
+
+  it('texto: 3-1000 DEPOIS do trim (2 cai, 3 e 1000 passam, 1001 cai, so espacos cai)', async () => {
+    await expect(checar({ ...base, texto: 'ab' })).resolves.toBe(false);
+    await expect(checar({ ...base, texto: 'abc' })).resolves.toBe(true);
+    await expect(checar({ ...base, texto: 'x'.repeat(1000) })).resolves.toBe(
+      true,
+    );
+    await expect(checar({ ...base, texto: 'x'.repeat(1001) })).resolves.toBe(
+      false,
+    );
+    await expect(checar({ ...base, texto: '   ' })).resolves.toBe(false);
+  });
+
+  it('o trim e aplicado no proprio dto (o que entra no servico ja vem aparado)', async () => {
+    const dto = plainToInstance(CriarPendenciaDto, {
+      ...base,
+      texto: '  respiracao toda terca  ',
+    });
+    expect(await validate(dto)).toEqual([]);
+    expect(dto.texto).toBe('respiracao toda terca');
+  });
+
+  it('tipo: so COMBINADO ou PENDENCIA', async () => {
+    await expect(checar({ ...base, tipo: 'PENDENCIA' })).resolves.toBe(true);
+    await expect(checar({ ...base, tipo: 'OUTRO' })).resolves.toBe(false);
+    await expect(checar({ texto: 'combinado valido' })).resolves.toBe(false);
+  });
+
+  it('dataAlvo: opcional; so data pura AAAA-MM-DD (data-hora, mesmo de hoje, vira 400)', async () => {
+    await expect(checar(base)).resolves.toBe(true);
+    await expect(checar({ ...base, dataAlvo: '2027-01-01' })).resolves.toBe(
+      true,
+    );
+    await expect(
+      checar({ ...base, dataAlvo: '2027-01-01T10:00Z' }),
+    ).resolves.toBe(false);
+    await expect(
+      checar({ ...base, dataAlvo: '2027-01-01T10:00:00.000Z' }),
+    ).resolves.toBe(false);
+    await expect(checar({ ...base, dataAlvo: '01/01/2027' })).resolves.toBe(
+      false,
+    );
+  });
+});
+
+describe('ListarPendenciasQuery', () => {
+  const checar = async (query: Record<string, unknown>) =>
+    (await validate(plainToInstance(ListarPendenciasQuery, query))).length ===
+    0;
+
+  it('estado: ausente vale, e so ABERTAS, CONCLUIDAS ou TODAS', async () => {
+    await expect(checar({})).resolves.toBe(true);
+    await expect(checar({ estado: 'ABERTAS' })).resolves.toBe(true);
+    await expect(checar({ estado: 'CONCLUIDAS' })).resolves.toBe(true);
+    await expect(checar({ estado: 'TODAS' })).resolves.toBe(true);
+    await expect(checar({ estado: 'ABERTO' })).resolves.toBe(false);
+  });
+});

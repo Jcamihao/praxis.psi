@@ -1,0 +1,515 @@
+import { randomUUID } from 'node:crypto';
+import { LoggerService } from '@nestjs/common';
+import { NestExpressApplication } from '@nestjs/platform-express';
+import { isUUID } from 'class-validator';
+import request from 'supertest';
+import {
+  aadDe,
+  CriptografiaService,
+} from '../src/criptografia/criptografia.service';
+import { TenantPrismaService } from '../src/prisma/tenant-prisma.service';
+import {
+  apagarClinicas,
+  corpoClinica,
+  criarAppSemLimite,
+} from './criar-app-sem-limite';
+import { CLIENTE_API } from './cliente-api';
+
+// Item 82 ponta a ponta (Task 2): criar/concluir/listar combinados e pendencias — shape
+// exato das respostas, cifragem real com o AAD da linha, identidade de 404 (inexistente ==
+// de colega == ja concluida; paciente alheio == inexistente), senha provisoria 403, teto de
+// 100, ordem da lista e auditoria/log sem nenhum conteudo clinico.
+const sufixo = randomUUID().slice(0, 8);
+const SENHA = 'senha-forte-123';
+type U = { clinicaId: string; psicologoId: string; token: string };
+type Item = {
+  id: string;
+  tipo: string;
+  texto: string;
+  dataAlvo: string | null;
+  estado: string;
+  concluidoEm: string | null;
+  criadoEm: string;
+};
+
+let app: NestExpressApplication;
+const criadas: string[] = [];
+let n = 0;
+
+const http = () => request(app.getHttpServer());
+const com = (t: string | undefined, r: request.Test) =>
+  t ? r.set('Authorization', `Bearer ${t}`) : r;
+
+// Datas SEMPRE calculadas a partir de hoje (UTC), nunca hardcode (a janela de 2 anos
+// caducaria e a suite viraria bomba-relogio). `janelaFutura(2, 1)` = hoje + 2 anos + 1 dia.
+const diaUtc = (d: Date) => d.toISOString().slice(0, 10);
+const hoje = () => diaUtc(new Date());
+const janela = (anos: number, dias: number) => {
+  const d = new Date();
+  d.setUTCFullYear(d.getUTCFullYear() + anos);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return diaUtc(d);
+};
+
+async function novaClinica(): Promise<U> {
+  const email = `fic-${++n}-${sufixo}@teste.local`;
+  const res = await http()
+    .post('/clinicas')
+    .set(CLIENTE_API)
+    .send(corpoClinica(email, { senha: SENHA }))
+    .expect(201);
+  const { clinicaId, psicologoId } = res.body as {
+    clinicaId: string;
+    psicologoId: string;
+  };
+  criadas.push(clinicaId);
+  const login = await http()
+    .post('/auth/login')
+    .set(CLIENTE_API)
+    .send({ email, senha: SENHA })
+    .expect(200);
+  return {
+    clinicaId,
+    psicologoId,
+    token: (login.body as { token: string }).token,
+  };
+}
+
+const novoPaciente = async (u: U): Promise<string> => {
+  const res = await com(
+    u.token,
+    http()
+      .post('/pacientes')
+      .send({ nome: `Ana ${sufixo}-${n}` }),
+  ).expect(201);
+  return (res.body as { id: string }).id;
+};
+
+const criarP = (u: U | undefined, p: string, corpo: object) =>
+  com(u?.token, http().post(`/pacientes/${p}/pendencias`).send(corpo));
+const concluirP = (u: U | undefined, p: string, id: string) =>
+  com(u?.token, http().post(`/pacientes/${p}/pendencias/${id}/concluir`));
+const listarP = (u: U | undefined, p: string, estado?: string) =>
+  com(
+    u?.token,
+    http().get(
+      `/pacientes/${p}/pendencias${estado ? `?estado=${estado}` : ''}`,
+    ),
+  );
+
+// Linha crua lida pelo dono (prova a cifragem REAL no banco: so o AAD da propria linha abre).
+const linhaPend = (u: U, id: string) =>
+  app.get(TenantPrismaService).runComoUsuario(u, (tx) =>
+    tx.pendencia.findFirst({
+      where: { id },
+      select: {
+        id: true,
+        clinicaId: true,
+        psicologoId: true,
+        tipo: true,
+        textoCifrado: true,
+        estado: true,
+        dataAlvo: true,
+      },
+    }),
+  );
+
+const trilha = (u: U) =>
+  app.get(TenantPrismaService).runComoUsuario(u, (tx) =>
+    tx.auditoria.findMany({
+      select: { acao: true, recurso: true, recursoId: true },
+      orderBy: { criadoEm: 'asc' },
+    }),
+  ) as Promise<{ acao: string; recurso: string; recursoId: string | null }[]>;
+
+const qtdPendencias = (u: U, pacienteId: string) =>
+  app
+    .get(TenantPrismaService)
+    .runComoUsuario(u, (tx) => tx.pendencia.count({ where: { pacienteId } }));
+
+let a: U;
+let b: U;
+
+beforeAll(async () => {
+  app = await criarAppSemLimite();
+  a = await novaClinica();
+  b = await novaClinica();
+});
+
+afterAll(async () => {
+  await apagarClinicas(app, criadas);
+  await app.close();
+});
+
+describe('POST /pacientes/:pacienteId/pendencias', () => {
+  it('cria COMBINADO com dataAlvo: 201 de 3 chaves, texto cifrado no banco com o AAD da linha, trilha CRIOU_PENDENCIA sem conteudo e GET default mostra o item', async () => {
+    const p = await novoPaciente(a);
+    const TEXTO = 'Retomar respiracao guiada antes das provas';
+    const res = await criarP(a, p, {
+      tipo: 'COMBINADO',
+      texto: TEXTO,
+      dataAlvo: hoje(),
+    }).expect(201);
+    const criado = res.body as { id: string; tipo: string; estado: string };
+    expect(Object.keys(criado).sort()).toEqual(['estado', 'id', 'tipo']);
+    expect(criado.tipo).toBe('COMBINADO');
+    expect(criado.estado).toBe('ABERTO');
+    expect(isUUID(criado.id)).toBe(true);
+    const id = criado.id;
+
+    const l = await linhaPend(a, id);
+    expect(l).not.toBe(null);
+    const cru = l!;
+    // O texto cru NUNCA chega ao banco; o cifrado abre so com o AAD da PROPRIA linha.
+    expect(cru.textoCifrado).not.toContain(TEXTO);
+    expect(
+      app
+        .get(CriptografiaService)
+        .decifrar(
+          cru.clinicaId,
+          cru.textoCifrado,
+          aadDe('Pendencia', 'textoCifrado', cru.id, cru.psicologoId),
+        ),
+    ).toBe(TEXTO);
+    // dataAlvo grava em meia-noite UTC (o dia, nao o instante).
+    expect(cru.dataAlvo).toEqual(new Date(`${hoje()}T00:00:00.000Z`));
+
+    const tr = await trilha(a);
+    expect(tr).toContainEqual({
+      acao: 'CRIOU_PENDENCIA',
+      recurso: 'Pendencias',
+      recursoId: id,
+    });
+    expect(JSON.stringify(tr)).not.toContain(TEXTO);
+
+    const lista = await listarP(a, p).expect(200);
+    const itens = lista.body as Item[];
+    expect(itens).toHaveLength(1);
+    expect(Object.keys(itens[0]).sort()).toEqual([
+      'concluidoEm',
+      'criadoEm',
+      'dataAlvo',
+      'estado',
+      'id',
+      'texto',
+      'tipo',
+    ]);
+    expect(itens[0]).toEqual({
+      id,
+      tipo: 'COMBINADO',
+      texto: TEXTO,
+      dataAlvo: `${hoje()}T00:00:00.000Z`,
+      estado: 'ABERTO',
+      concluidoEm: null,
+      criadoEm: itens[0].criadoEm,
+    });
+    expect(Date.parse(itens[0].criadoEm)).not.toBeNaN();
+  });
+
+  it('validacoes 400 SEM eco do texto: 2/1001 caracteres, so espacos, tipo invalido e dataAlvo com hora — e nada e gravado', async () => {
+    const p = await novoPaciente(a);
+    const antes = (await trilha(a)).filter(
+      (l) => l.acao === 'CRIOU_PENDENCIA',
+    ).length;
+    const MARCA = `SIGILO-${sufixo}`;
+    const casos: object[] = [
+      { tipo: 'COMBINADO', texto: 'ab' },
+      { tipo: 'COMBINADO', texto: '   ' },
+      { tipo: 'COMBINADO', texto: MARCA + 'x'.repeat(1001 - MARCA.length) },
+      { tipo: 'OUTRO', texto: 'combinado valido' },
+      { tipo: 'COMBINADO', dataAlvo: hoje() },
+      {
+        tipo: 'COMBINADO',
+        texto: 'combinado valido',
+        dataAlvo: `${hoje()}T10:00:00Z`,
+      },
+    ];
+    for (const corpo of casos) {
+      const res = await criarP(a, p, corpo).expect(400);
+      expect(JSON.stringify(res.body)).not.toContain(MARCA);
+    }
+    const depois = (await trilha(a)).filter(
+      (l) => l.acao === 'CRIOU_PENDENCIA',
+    ).length;
+    expect(depois).toBe(antes);
+    expect(await qtdPendencias(a, p)).toBe(0);
+  });
+
+  it('janela da dataAlvo POR DIA: hoje +/- 2 anos exatos passam; um dia fora de cada lado = 400', async () => {
+    const p = await novoPaciente(a);
+    await criarP(a, p, {
+      tipo: 'PENDENCIA',
+      texto: 'bem velha',
+      dataAlvo: janela(-2, 0),
+    }).expect(201);
+    await criarP(a, p, {
+      tipo: 'PENDENCIA',
+      texto: 'bem futura',
+      dataAlvo: janela(2, 0),
+    }).expect(201);
+    await criarP(a, p, {
+      tipo: 'PENDENCIA',
+      texto: 'um dia antes',
+      dataAlvo: janela(-2, -1),
+    }).expect(400);
+    await criarP(a, p, {
+      tipo: 'PENDENCIA',
+      texto: 'um dia depois',
+      dataAlvo: janela(2, 1),
+    }).expect(400);
+    expect(await qtdPendencias(a, p)).toBe(2);
+  });
+
+  it('paciente inexistente, de colega ou anonimizado = o MESMO 404 das rotas de pacientes, sem gravar', async () => {
+    const inexistente = await criarP(a, randomUUID(), {
+      tipo: 'COMBINADO',
+      texto: 'combinado valido',
+    }).expect(404);
+    const pB = await novoPaciente(b);
+    const colega = await criarP(a, pB, {
+      tipo: 'COMBINADO',
+      texto: 'combinado valido',
+    }).expect(404);
+    const anonimizado = await novoPaciente(a);
+    await com(
+      a.token,
+      http()
+        .post(`/pacientes/${anonimizado}/excluir`)
+        .send({ confirmacao: 'EXCLUIR' }),
+    ).expect(200);
+    const ex = await criarP(a, anonimizado, {
+      tipo: 'COMBINADO',
+      texto: 'combinado valido',
+    }).expect(404);
+    for (const r of [colega, ex]) {
+      expect(JSON.stringify(r.body)).toBe(JSON.stringify(inexistente.body));
+      expect((r.body as { message: string }).message).toBe(
+        'Paciente nao encontrado',
+      );
+    }
+    expect(await qtdPendencias(a, anonimizado)).toBe(0);
+  });
+});
+
+describe('POST /pacientes/:pacienteId/pendencias/:id/concluir e GET lista', () => {
+  it('concluir: 200 de 3 chaves, item sai das ABERTAS e entra nas CONCLUIDAS com concluidoEm; trilha CONCLUIU_PENDENCIA', async () => {
+    const p = await novoPaciente(a);
+    const res = await criarP(a, p, {
+      tipo: 'PENDENCIA',
+      texto: 'ligar para a escola',
+    }).expect(201);
+    const id = (res.body as { id: string }).id;
+    const done = (await concluirP(a, p, id).expect(200)).body as {
+      id: string;
+      estado: string;
+      concluidoEm: string;
+    };
+    expect(Object.keys(done).sort()).toEqual(['concluidoEm', 'estado', 'id']);
+    expect({ id: done.id, estado: done.estado }).toEqual({
+      id,
+      estado: 'CONCLUIDO',
+    });
+    expect(Date.parse(done.concluidoEm)).not.toBeNaN();
+
+    expect((await listarP(a, p).expect(200)).body as Item[]).toEqual([]);
+    const conc = (await listarP(a, p, 'CONCLUIDAS').expect(200)).body as Item[];
+    expect(conc).toHaveLength(1);
+    expect(conc[0]).toEqual({
+      id,
+      tipo: 'PENDENCIA',
+      texto: 'ligar para a escola',
+      dataAlvo: null,
+      estado: 'CONCLUIDO',
+      concluidoEm: done.concluidoEm,
+      criadoEm: conc[0].criadoEm,
+    });
+    const tr = await trilha(a);
+    expect(tr).toContainEqual({
+      acao: 'CONCLUIU_PENDENCIA',
+      recurso: 'Pendencias',
+      recursoId: id,
+    });
+    expect(JSON.stringify(tr)).not.toContain('ligar para a escola');
+  });
+
+  it('concluir de novo = 404 IGUAL (corpo byte a byte) ao inexistente e ao de colega — sem oraculo "ja concluida"', async () => {
+    const pA = await novoPaciente(a);
+    const pB = await novoPaciente(b);
+    const inexistente = await concluirP(a, pA, randomUUID()).expect(404);
+    const pendB = (
+      await criarP(b, pB, { tipo: 'COMBINADO', texto: 'dos outros' }).expect(
+        201,
+      )
+    ).body as { id: string };
+    const colega = await concluirP(a, pA, pendB.id).expect(404);
+    const meu = (
+      await criarP(a, pA, { tipo: 'COMBINADO', texto: 'meu' }).expect(201)
+    ).body as { id: string };
+    await concluirP(a, pA, meu.id).expect(200);
+    const repetida = await concluirP(a, pA, meu.id).expect(404);
+    const corpoA = JSON.stringify(inexistente.body);
+    expect(JSON.stringify(colega.body)).toBe(corpoA);
+    expect(JSON.stringify(repetida.body)).toBe(corpoA);
+    expect((inexistente.body as { message: string }).message).toBe(
+      'Pendencia nao encontrada',
+    );
+  });
+
+  it('TODAS ordena abertas primeiro (dataAlvo asc NULLS LAST, criadoEm asc) e depois as concluidas', async () => {
+    const p = await novoPaciente(a);
+    const o1 = (
+      await criarP(a, p, {
+        tipo: 'COMBINADO',
+        texto: 'alvo longe',
+        dataAlvo: janela(0, 5),
+      }).expect(201)
+    ).body as { id: string };
+    const o2 = (
+      await criarP(a, p, { tipo: 'COMBINADO', texto: 'sem alvo' }).expect(201)
+    ).body as { id: string };
+    const o3 = (
+      await criarP(a, p, {
+        tipo: 'PENDENCIA',
+        texto: 'alvo perto',
+        dataAlvo: janela(0, 2),
+      }).expect(201)
+    ).body as { id: string };
+    const c1 = (
+      await criarP(a, p, { tipo: 'PENDENCIA', texto: 'antiga' }).expect(201)
+    ).body as { id: string };
+    await concluirP(a, p, c1.id).expect(200);
+    const todas = (await listarP(a, p, 'TODAS').expect(200)).body as Item[];
+    expect(todas.map((i) => i.id)).toEqual([o3.id, o1.id, o2.id, c1.id]);
+    // Default = ABERTAS: as tres abertas, mesma ordem, sem a concluida.
+    const abertas = (await listarP(a, p).expect(200)).body as Item[];
+    expect(abertas.map((i) => i.id)).toEqual([o3.id, o1.id, o2.id]);
+  });
+
+  it('?estado fora dos tres valores = 400; sem token = 401 nas tres rotas', async () => {
+    const p = await novoPaciente(a);
+    await listarP(a, p, 'ABERTO').expect(400);
+    await criarP(undefined, p, {
+      tipo: 'COMBINADO',
+      texto: 'sem token',
+    }).expect(401);
+    await concluirP(undefined, p, randomUUID()).expect(401);
+    await listarP(undefined, p).expect(401);
+  });
+});
+
+describe('teto de 100 na lista', () => {
+  it('com 101 itens gravados no banco, a rota devolve exatamente 100 (ABERTAS e TODAS)', async () => {
+    // Seed barato: um createMany (nada de 101 POSTs). Cada linha cifra com o AAD do proprio
+    // id — a leitura decifra de verdade os 100 do teto.
+    const u = await novaClinica();
+    const p = await novoPaciente(u);
+    const cripto = app.get(CriptografiaService);
+    await app.get(TenantPrismaService).runComoUsuario(u, async (tx) => {
+      const dados = Array.from({ length: 101 }, () => {
+        const id = randomUUID();
+        return {
+          id,
+          clinicaId: u.clinicaId,
+          psicologoId: u.psicologoId,
+          pacienteId: p,
+          tipo: 'PENDENCIA',
+          textoCifrado: cripto.cifrar(
+            u.clinicaId,
+            'item do teto',
+            aadDe('Pendencia', 'textoCifrado', id, u.psicologoId),
+          ),
+        };
+      });
+      await tx.pendencia.createMany({ data: dados });
+    });
+    const abertas = (await listarP(u, p).expect(200)).body as Item[];
+    expect(abertas).toHaveLength(100);
+    const todas = (await listarP(u, p, 'TODAS').expect(200)).body as Item[];
+    expect(todas).toHaveLength(100);
+    expect(todas.every((i) => i.texto === 'item do teto')).toBe(true);
+    expect(await qtdPendencias(u, p)).toBe(101);
+  }, 30_000);
+});
+
+describe('senha provisoria', () => {
+  it('403 nas tres rotas (criar, concluir, listar) — nenhuma rota nova libera provisoria', async () => {
+    const emailPsi = `ficprov-${sufixo}@teste.local`;
+    await com(
+      a.token,
+      http().post('/psicologos').send({
+        nome: 'Provisorio',
+        email: emailPsi,
+        senha: SENHA,
+        abordagemPadrao: 'TCC',
+      }),
+    ).expect(201);
+    const login = await http()
+      .post('/auth/login')
+      .set(CLIENTE_API)
+      .send({ email: emailPsi, senha: SENHA })
+      .expect(200);
+    const t = (login.body as { token: string }).token;
+    const p = await novoPaciente(a);
+    const u: U = { ...a, token: t };
+    await criarP(u, p, { tipo: 'COMBINADO', texto: 'combinado valido' }).expect(
+      403,
+    );
+    await concluirP(u, p, randomUUID()).expect(403);
+    await listarP(u, p).expect(403);
+  });
+});
+
+describe('log publico', () => {
+  it('nenhum log nem saida do processo contem o texto do combinado (nem na criacao, nem no 400)', async () => {
+    const linhas: string[] = [];
+    const guardar = (...args: unknown[]) => {
+      linhas.push(
+        args
+          .map((x) =>
+            x instanceof Error ? `${x.message} ${x.stack}` : JSON.stringify(x),
+          )
+          .join(' '),
+      );
+    };
+    const logger: LoggerService = {
+      log: guardar,
+      error: guardar,
+      warn: guardar,
+      debug: guardar,
+      verbose: guardar,
+      fatal: guardar,
+    };
+    const saida = [
+      jest.spyOn(process.stdout, 'write'),
+      jest.spyOn(process.stderr, 'write'),
+    ];
+    const appLog = await criarAppSemLimite({ logger });
+    const mesmo = app;
+    app = appLog; // os helpers usam `app`
+    const TEXTO_LOG = `SEGREDO-FICHA-${sufixo}`;
+    try {
+      const u = await novaClinica();
+      const p = await novoPaciente(u);
+      const res = await criarP(u, p, {
+        tipo: 'COMBINADO',
+        texto: TEXTO_LOG,
+      }).expect(201);
+      await listarP(u, p).expect(200);
+      await concluirP(u, p, (res.body as { id: string }).id).expect(200);
+      // 400 com o texto longo: nem a rejeicao pode ecoar.
+      await criarP(u, p, {
+        tipo: 'COMBINADO',
+        texto: `${TEXTO_LOG}-${'x'.repeat(1001 - TEXTO_LOG.length - 1)}`,
+      }).expect(400);
+    } finally {
+      app = mesmo;
+      saida.forEach((s) => s.mockRestore());
+      await appLog.close();
+    }
+    const tudo =
+      linhas.join('\n') +
+      saida.map((s) => JSON.stringify(s.mock.calls)).join('\n');
+    expect(linhas.length).toBeGreaterThan(0);
+    expect(tudo).not.toContain(TEXTO_LOG);
+  });
+});

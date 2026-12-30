@@ -4,6 +4,7 @@ import {
   IsArray,
   IsIn,
   IsInt,
+  IsOptional,
   Matches,
   Max,
   Min,
@@ -12,6 +13,19 @@ import {
 // Instrumentos (spec 2): PHQ-9 (9 itens) e GAD-7 (7 itens). O service tem a mesma lista —
 // esta so barra formato no pipe, com 400 proprio e sem eco.
 export const INSTRUMENTOS_ESCALA = ['PHQ9', 'GAD7'] as const;
+
+// GET ?instrumento= — 'TODOS' so existe na leitura (aplicacao de 'TODOS' nao existe no POST).
+// Valor fora desses tres vira 400 com mensagem FIXA antes de qualquer query (sem eco).
+export const FILTROS_ESCALA = [...INSTRUMENTOS_ESCALA, 'TODOS'] as const;
+export type FiltroEscala = (typeof FILTROS_ESCALA)[number];
+
+export class ListarEscalasQuery {
+  @IsOptional()
+  @IsIn(FILTROS_ESCALA, {
+    message: 'instrumento deve ser PHQ9, GAD7 ou TODOS',
+  })
+  instrumento?: FiltroEscala;
+}
 
 // POST /pacientes/:pacienteId/escalas (spec 6). O corpo NUNCA traz clinicaId/psicologoId
 // (vem do token) nem total/faixa (derivados, recalculados no service). Campo extra = 400

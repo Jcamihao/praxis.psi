@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { LoggerService } from '@nestjs/common';
+import { Logger, LoggerService } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { isUUID } from 'class-validator';
 import request from 'supertest';
@@ -8,6 +8,7 @@ import {
   CriptografiaService,
 } from '../src/criptografia/criptografia.service';
 import { TenantPrismaService } from '../src/prisma/tenant-prisma.service';
+import { comoOwner } from './acesso-owner';
 import {
   apagarClinicas,
   corpoClinica,
@@ -464,6 +465,8 @@ describe('senha provisoria', () => {
       respostas: [0, 0, 0, 0, 0, 0, 0, 0, 0],
     }).expect(403);
     await invalidar(u, p, randomUUID()).expect(403);
+    // a serie do grafico e leitura de dado clinico: mesma regra, sem liberação
+    await com(t, http().get(`/pacientes/${p}/escalas`)).expect(403);
   });
 });
 
@@ -522,5 +525,253 @@ describe('log publico', () => {
     expect(linhas.length).toBeGreaterThan(0);
     expect(tudo).not.toContain(MARCA_RESPOSTAS);
     expect(tudo).not.toContain('"respostas"');
+  });
+});
+
+// ── Task 3: a linha do tempo do grafico da ficha ─────────────────────────────
+const ERRO_500 = { statusCode: 500, message: 'Internal Server Error' };
+type Ponto = {
+  id: string;
+  instrumento: string;
+  aplicadaEm: string;
+  total: number;
+  severidade: string;
+  alertaAutolesao: boolean;
+  estado: string;
+  invalidadoEm: string | null;
+  criadoEm: string;
+};
+const serieDe = (u: U | undefined, p: string, q = '') =>
+  com(u?.token, http().get(`/pacientes/${p}/escalas${q}`));
+const corpoEscala = (instrumento: string, respostas: number[]) => ({
+  instrumento,
+  aplicadaEm: hoje(),
+  respostas,
+});
+
+describe('GET /pacientes/:pacienteId/escalas (linha do tempo do grafico)', () => {
+  it('200 com exatamente as 9 chaves do contrato, ordem cronologica (empate por criadoEm), pontuacao recalculada e sem respostas cruas', async () => {
+    const p = await novoPaciente(a);
+    const grave = (
+      await registrar(a, p, corpoEscala('PHQ9', RESPOSTAS_GRAVE)).expect(201)
+    ).body as Registrada;
+    const gad = (
+      await registrar(a, p, corpoEscala('GAD7', [1, 1, 1, 1, 1, 1, 1])).expect(
+        201,
+      )
+    ).body as Registrada;
+    const zero = (
+      await registrar(
+        a,
+        p,
+        corpoEscala('PHQ9', [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ).expect(201)
+    ).body as Registrada;
+
+    const res = await serieDe(a, p).expect(200);
+
+    // toEqual com array literal: a ordem EXATA e exatamente estas 9 chaves por elemento —
+    // uma `respostas` crua ou um campo a mais reprova. Tudo aplicado hoje: a ordem final
+    // e' a de criacao (desempate por criadoEm, como na unidade). PHQ9 [3x8 + item9 2] = 26
+    // GRAVE com alerta; GAD-7 7 = MODERADO sem alerta; zerado = MINIMO — sai da conta sobre
+    // as respostas, nunca de coluna (a tabela nao guarda pontuacao).
+    expect(res.body).toEqual([
+      {
+        id: grave.id,
+        instrumento: 'PHQ9',
+        aplicadaEm: hoje(),
+        total: 26,
+        severidade: 'GRAVE',
+        alertaAutolesao: true,
+        estado: 'VIGENTE',
+        invalidadoEm: null,
+        criadoEm: hoje(),
+      },
+      {
+        id: gad.id,
+        instrumento: 'GAD7',
+        aplicadaEm: hoje(),
+        total: 7,
+        severidade: 'MODERADO',
+        alertaAutolesao: false,
+        estado: 'VIGENTE',
+        invalidadoEm: null,
+        criadoEm: hoje(),
+      },
+      {
+        id: zero.id,
+        instrumento: 'PHQ9',
+        aplicadaEm: hoje(),
+        total: 0,
+        severidade: 'MINIMO',
+        alertaAutolesao: false,
+        estado: 'VIGENTE',
+        invalidadoEm: null,
+        criadoEm: hoje(),
+      },
+    ]);
+    const varrido = JSON.stringify(res.body);
+    expect(varrido).not.toContain('"respostas"');
+    expect(varrido).not.toContain(JSON.stringify(RESPOSTAS_GRAVE));
+  });
+
+  it('invalidada continua na serie com estado e invalidadoEm — invalidar nao apaga ponto do grafico', async () => {
+    const p = await novoPaciente(a);
+    const r = (
+      await registrar(
+        a,
+        p,
+        corpoEscala('PHQ9', [1, 1, 1, 1, 1, 1, 1, 1, 0]),
+      ).expect(201)
+    ).body as Registrada;
+    await invalidar(a, p, r.id).expect(200);
+
+    const res = await serieDe(a, p).expect(200);
+    const serie = res.body as Ponto[];
+    expect(serie).toHaveLength(1);
+    expect(serie[0]).toMatchObject({
+      id: r.id,
+      total: 8,
+      severidade: 'LEVE',
+      estado: 'INVALIDADA',
+      invalidadoEm: hoje(),
+    });
+  });
+
+  it('filtro: ?instrumento=PHQ9 ou GAD7 so traz aquela escala; sem parametro (e TODOS) traz as duas', async () => {
+    const p = await novoPaciente(a);
+    const phq = (
+      await registrar(
+        a,
+        p,
+        corpoEscala('PHQ9', [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ).expect(201)
+    ).body as Registrada;
+    const gad = (
+      await registrar(a, p, corpoEscala('GAD7', [0, 0, 0, 0, 0, 0, 0])).expect(
+        201,
+      )
+    ).body as Registrada;
+
+    expect((await serieDe(a, p, '?instrumento=PHQ9').expect(200)).body).toEqual(
+      [expect.objectContaining({ id: phq.id })],
+    );
+    expect((await serieDe(a, p, '?instrumento=GAD7').expect(200)).body).toEqual(
+      [expect.objectContaining({ id: gad.id })],
+    );
+    expect((await serieDe(a, p).expect(200)).body).toHaveLength(2);
+    expect(
+      (await serieDe(a, p, '?instrumento=TODOS').expect(200)).body,
+    ).toHaveLength(2);
+  });
+
+  it('400 antes de qualquer query: instrumento fora de PHQ9/GAD7/TODOS com mensagem FIXA (sem eco), string vazia e parametro desconhecido tambem', async () => {
+    const p = await novoPaciente(a);
+    const ruim = await serieDe(a, p, '?instrumento=STRESS').expect(400);
+    expect(String((ruim.body as { message: unknown }).message)).toContain(
+      'PHQ9, GAD7 ou TODOS',
+    );
+    // mensagem fixa do codigo: nada do que chegou aparece no corpo
+    expect(JSON.stringify(ruim.body)).not.toContain('STRESS');
+    await serieDe(a, p, '?instrumento=').expect(400);
+    await serieDe(a, p, '?pagina=2').expect(400); // forbidNonWhitelisted global
+  });
+
+  it('paciente de outro tenant e inexistente = o MESMO 404 das rotas de pacientes; uuid malformado e 400 do pipe', async () => {
+    const pB = await novoPaciente(b);
+    const alheio = await serieDe(a, pB).expect(404);
+    const inexistente = await serieDe(a, randomUUID()).expect(404);
+    expect(JSON.stringify(alheio.body)).toBe(JSON.stringify(inexistente.body));
+    expect((alheio.body as { message: string }).message).toBe(
+      'Paciente nao encontrado',
+    );
+    await serieDe(a, 'nao-e-uuid').expect(400);
+  });
+
+  it('101 aplicacoes: a serie traz as 100 MAIS RECENTES cortando a MAIS ANTIGA, ainda em ordem cronologica', async () => {
+    const p = await novoPaciente(a);
+    const ids: string[] = [];
+    for (let i = 0; i < 101; i++) {
+      const r = (
+        await registrar(
+          a,
+          p,
+          corpoEscala(
+            'PHQ9',
+            i % 2 ? [1, 1, 1, 1, 1, 1, 1, 1, 1] : [1, 1, 1, 1, 1, 1, 1, 1, 0],
+          ),
+        ).expect(201)
+      ).body as Registrada;
+      ids.push(r.id);
+    }
+
+    const res = await serieDe(a, p).expect(200);
+
+    expect(res.body).toHaveLength(100);
+    // o corte e na ponta antiga da linha do tempo: a PRIMEIRA aplicada ficou fora e a
+    // ultima registrada e a ULTIMA da serie — a serie inteira e' a esperada, em ordem.
+    expect((res.body as Ponto[]).map((s) => s.id)).toEqual(ids.slice(1));
+  });
+
+  it('leitura nao deixa rastro: a trilha de auditoria e identica antes e depois de duas GETs', async () => {
+    const p = await novoPaciente(a);
+    await registrar(
+      a,
+      p,
+      corpoEscala('PHQ9', [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+    ).expect(201);
+    const antes = await trilha(a);
+
+    await serieDe(a, p).expect(200);
+    await serieDe(a, p, '?instrumento=GAD7').expect(200);
+
+    expect(await trilha(a)).toEqual(antes);
+  });
+
+  it('linha violada no banco real (AAD trocado): serie NAO volta parcial — 500 generico sem dado no corpo nem no log; restaurada, volta ao normal', async () => {
+    const p = await novoPaciente(a);
+    const r1 = (
+      await registrar(a, p, corpoEscala('PHQ9', RESPOSTAS_GRAVE)).expect(201)
+    ).body as Registrada;
+    const r2 = (
+      await registrar(
+        a,
+        p,
+        corpoEscala('PHQ9', [0, 0, 0, 0, 0, 0, 0, 0, 0]),
+      ).expect(201)
+    ).body as Registrada;
+    const c1 = (await linhaEscala(a, r1.id))!.conteudoCifrado;
+    const c2 = (await linhaEscala(a, r2.id))!.conteudoCifrado;
+    // o praxis_app nao pode escrever conteudoCifrado (permissao de coluna): a troca vai de
+    // owner, sob a policy dono_update — mesmo molde do teste de AAD de Documentos. r1 fica
+    // com o cifrado de r2, que so abre com o AAD de r2: a leitura da serie tem de cair.
+    const troca = (id: string, blob: string) =>
+      comoOwner(
+        a.clinicaId,
+        (tx) =>
+          tx.escalaAplicacao.updateMany({
+            where: { id },
+            data: { conteudoCifrado: blob },
+          }),
+        { psicologoId: a.psicologoId },
+      );
+    await troca(r1.id, c2);
+
+    const erro = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    try {
+      const res = await serieDe(a, p).expect(500);
+      // nada parcial: ou a serie inteira, ou o erro — nunca a r2 sozinha como se fosse tudo
+      expect(res.body).toEqual(ERRO_500);
+      const logado = JSON.stringify(erro.mock.calls);
+      expect(logado).not.toContain('respostas');
+      expect(logado).not.toContain(JSON.stringify(RESPOSTAS_GRAVE));
+      expect(JSON.stringify(res.body)).not.toContain(
+        JSON.stringify(RESPOSTAS_GRAVE),
+      );
+    } finally {
+      erro.mockRestore();
+      await troca(r1.id, c1); // restaura: prova que a causa foi a troca, nao a rota
+    }
+    expect((await serieDe(a, p).expect(200)).body).toHaveLength(2);
   });
 });

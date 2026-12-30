@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   Injectable,
+  InternalServerErrorException,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
@@ -103,11 +105,37 @@ export interface EscalaRegistrada {
   estado: 'VIGENTE';
 }
 
+// Ponto da serie do grafico da ficha (spec §6): exatamente estas 9 chaves — metadados +
+// pontuacao RECALCADA das respostas decifradas. As respostas cruas nunca saem daqui.
+export interface EscalaNaSerie {
+  id: string;
+  instrumento: InstrumentoEscala;
+  aplicadaEm: string;
+  total: number;
+  severidade: FaixaEscala;
+  alertaAutolesao: boolean;
+  estado: 'VIGENTE' | 'INVALIDADA';
+  invalidadoEm: string | null;
+  criadoEm: string;
+}
+
+// Teto da serie: o que cabe no grafico, nao paginacao (sem paginacao na spec §6). O corte
+// e na ponta antiga — ver serie(). Mesma razao do TETO_LISTA da Ficha.
+const TETO_SERIE = 100;
+
+// Data pura AAAA-MM-DD no formato da ficha (mesmo helper de FichaService): o grafico nao
+// pode receber padrao diferente do resto do prontuario. aplicadaEm/criadoEm nunca sao null;
+// so invalidadoEm usa a variante que devolve null (linha VIGENTE).
+const dia = (d: Date) => d.toISOString().slice(0, 10);
+const diaOuNull = (d: Date | null) => (d ? dia(d) : null);
+
 // Escrita do PSICOLOGO (autenticado, runComoUsuario, auditoria na mesma transacao). UNICO
 // lugar que cifra escala: as respostas cifram numa coluna unica com AAD amarrado ao id (nascido
 // no app) e ao dono; clinica e psicologo SEMPRE do token. Sem @PermiteSenhaProvisoria nas rotas.
 @Injectable()
 export class EscalasService {
+  private readonly logger = new Logger(EscalasService.name);
+
   constructor(
     private readonly tenant: TenantPrismaService,
     private readonly cripto: CriptografiaService,
@@ -207,6 +235,87 @@ export class EscalasService {
         invalidadoEm: agora.toISOString(),
       };
     });
+  }
+
+  /**
+   * GET /pacientes/:pacienteId/escalas — a serie cronologica do grafico da ficha (spec §6).
+   * Leitura: sem auditoria, sem @PermiteSenhaProvisoria (guarda a 403 antes de chegar aqui).
+   * As INVALIDADAS continuam dentro — invalidar nao apaga, e o grafico precisa da historia
+   * com o estado visivel. O corte do teto e na ponta ANTIGA: pede as mais RECENTES ao banco
+   * (orderBy desc + take) e inverte para cronologica no fim — order asc + slice cortaria a
+   * mais nova, o oposto do que o grafico quer. Empate em aplicadaEm (tudo e meia-noite UTC)
+   * sai por criadoEm: no pedido desc, o invertido final fica em criadoEm asc.
+   */
+  async serie(
+    user: UsuarioAutenticado,
+    pacienteId: string,
+    instrumento: InstrumentoEscala | 'TODOS' = 'TODOS',
+  ): Promise<EscalaNaSerie[]> {
+    return this.tenant.runComoUsuario(user, async (tx) => {
+      // Paciente alheio/anonimizado cai antes de qualquer leitura: o MESMO 404 das outras.
+      await this.exigirPaciente(tx, user, pacienteId);
+      const linhas = await tx.escalaAplicacao.findMany({
+        where: {
+          clinicaId: user.clinicaId,
+          pacienteId,
+          ...(instrumento === 'TODOS' ? {} : { instrumento }),
+        },
+        orderBy: [{ aplicadaEm: 'desc' }, { criadoEm: 'desc' }],
+        take: TETO_SERIE,
+      });
+      // Mais recente primeiro → vira cronologica no fim do map (todas as linhas saem do
+      // MESMO processo de decifrar; nao ha caminho que devolva serie parcial).
+      return linhas.map((l) => this.pontoDaSerie(user, l)).reverse();
+    });
+  }
+
+  // Um ponto do grafico: NUNCA as colunas cruas. O total/faixa/alerta sao SEMPRE recalculados
+  // das respostas decifradas (a linha cifrada e a unica fonte — spec §5); as datas saem no
+  // formato AAAA-MM-DD da ficha. Linha que nao abre (tag trocada, AAD alheio) derruba a serie
+  // inteira com 500 generico — serie truncada parecendo completa e pior que erro (fail-closed
+  // da spec §7). O log so registra o nome do erro: nada de dado clinico no log nem no corpo.
+  private pontoDaSerie(
+    user: UsuarioAutenticado,
+    l: {
+      id: string;
+      instrumento: unknown;
+      aplicadaEm: Date;
+      estado: unknown;
+      invalidadoEm: Date | null;
+      criadoEm: Date;
+      psicologoId: string;
+      conteudoCifrado: string;
+    },
+  ): EscalaNaSerie {
+    let respostas: number[];
+    let instrumento: InstrumentoEscala;
+    try {
+      const aberto = JSON.parse(
+        this.cripto.decifrar(
+          user.clinicaId,
+          l.conteudoCifrado,
+          // AAD com o id e o psicologo DA LINHA (mesmo par do cifrar no registrar)
+          aadDe('EscalaAplicacao', 'conteudoCifrado', l.id, l.psicologoId),
+        ),
+      ) as { respostas?: unknown };
+      instrumento = this.exigirInstrumento(l.instrumento);
+      respostas = this.exigirRespostas(aberto.respostas, instrumento);
+    } catch (e) {
+      this.logger.error(`falha ao decifrar escala: ${(e as Error).name}`);
+      throw new InternalServerErrorException();
+    }
+    const total = calcularTotal(respostas);
+    return {
+      id: l.id,
+      instrumento,
+      aplicadaEm: dia(l.aplicadaEm),
+      total,
+      severidade: faixaDe(instrumento, total),
+      alertaAutolesao: alertaDe(instrumento, respostas),
+      estado: l.estado as 'VIGENTE' | 'INVALIDADA',
+      invalidadoEm: diaOuNull(l.invalidadoEm),
+      criadoEm: dia(l.criadoEm),
+    };
   }
 
   private dono(user: Dono) {
